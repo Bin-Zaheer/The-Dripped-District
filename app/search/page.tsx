@@ -1,9 +1,8 @@
 import Link from "next/link";
-import {
-  ArrowUpRight,
-  Search,
-} from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { searchShopifyProducts } from "@/lib/shopify";
+import { Suspense } from "react";
+import { unstable_rethrow } from "next/navigation";
 
 type SearchPageProps = {
   searchParams: Promise<{
@@ -26,7 +25,7 @@ function formatMoney(value: {
   }
 }
 
-export default async function SearchPage({
+async function SearchPageContent({
   searchParams,
 }: SearchPageProps) {
   const params = await searchParams;
@@ -49,6 +48,8 @@ export default async function SearchPage({
         24,
       );
     } catch (error) {
+      unstable_rethrow(error);
+
       searchError =
         error instanceof Error
           ? error.message
@@ -154,6 +155,50 @@ export default async function SearchPage({
             </p>
           </div>
         )}
+      </section>
+    </main>
+  );
+}
+
+export default function SearchPage({
+  searchParams,
+}: SearchPageProps) {
+  return (
+    <Suspense fallback={<SearchPageLoading />}>
+      <SearchPageContent
+        searchParams={searchParams}
+      />
+    </Suspense>
+  );
+}
+
+function SearchPageLoading() {
+  return (
+    <main
+      className="min-h-screen bg-white text-black"
+      aria-busy="true"
+    >
+      <section className="mx-auto max-w-[1600px] px-5 py-12 sm:px-8 md:py-16 lg:px-12">
+        <div className="mb-8 flex items-end justify-between gap-3 border-b border-black pb-5">
+          <div>
+            <div className="h-3 w-48 animate-pulse bg-black/10" />
+            <div className="mt-3 h-8 w-56 animate-pulse bg-black/10" />
+          </div>
+          <div className="h-3 w-32 animate-pulse bg-black/10" />
+        </div>
+
+        <div className="grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4 lg:gap-x-6">
+          {Array.from(
+            { length: 8 },
+            (_, index) => (
+              <div key={index}>
+                <div className="aspect-[4/5] animate-pulse bg-black/[0.06]" />
+                <div className="mt-4 h-3 w-3/4 animate-pulse bg-black/10" />
+                <div className="mt-3 h-3 w-1/3 animate-pulse bg-black/10" />
+              </div>
+            ),
+          )}
+        </div>
       </section>
     </main>
   );

@@ -1,4 +1,5 @@
 import {
+  connection,
   NextRequest,
   NextResponse,
 } from "next/server";
@@ -12,6 +13,8 @@ import {
 } from "@/lib/shopify-customer-auth";
 
 export async function GET(request: NextRequest) {
+  await connection();
+
   const session =
     readShopifyCustomerSession(request);
 

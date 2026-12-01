@@ -1,4 +1,5 @@
 import {
+  connection,
   NextRequest,
   NextResponse,
 } from "next/server";
@@ -24,6 +25,8 @@ function accountErrorUrl(
 }
 
 export async function GET(request: NextRequest) {
+  await connection();
+
   const auth = getShopifyAuthConfig();
   const pending = readShopifyPendingAuth(request);
 

@@ -1,17 +1,21 @@
 import type { Metadata } from "next";
 import SaleClient from "./sale-client";
 import { getShopifySaleProducts } from "@/lib/shopify";
+import { unstable_rethrow } from "next/navigation";
 
 export const metadata: Metadata = {
   title: "Sale | The Dripped District",
-  description: "Shop products currently discounted at The Dripped District.",
+  description:
+    "Shop products currently discounted at The Dripped District.",
 };
 
 const INITIAL_SALE_TARGET = 24;
 
 export default async function SalePage() {
   try {
-    const result = await getShopifySaleProducts(INITIAL_SALE_TARGET);
+    const result = await getShopifySaleProducts(
+      INITIAL_SALE_TARGET,
+    );
 
     return (
       <SaleClient
@@ -20,7 +24,11 @@ export default async function SalePage() {
       />
     );
   } catch (error) {
-    console.error("Could not render Shopify Sale page:", error);
+    unstable_rethrow(error);
+    console.error(
+      "Could not render Shopify Sale page:",
+      error,
+    );
 
     return (
       <main className="flex min-h-[65vh] items-center justify-center bg-white px-5 py-16 text-black">
@@ -32,7 +40,9 @@ export default async function SalePage() {
             Sale page unavailable
           </h1>
           <p className="mt-4 text-sm leading-6 text-black/55">
-            We could not connect to Shopify to check discounted variants. Please refresh the page or try again shortly.
+            We could not connect to Shopify to
+            check discounted variants. Please
+            refresh the page or try again shortly.
           </p>
           <a
             href="/sale"

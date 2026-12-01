@@ -1,4 +1,5 @@
 import {
+  connection,
   NextRequest,
   NextResponse,
 } from "next/server";
@@ -12,6 +13,8 @@ import {
 // export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
+  await connection();
+  
   const auth = getShopifyAuthConfig();
   const session =
     readShopifyCustomerSession(request);

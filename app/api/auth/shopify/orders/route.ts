@@ -1,4 +1,5 @@
 import {
+  connection,
   NextRequest,
   NextResponse,
 } from "next/server";
@@ -13,6 +14,8 @@ import {
 const MAX_CURSOR_LENGTH = 4096;
 
 export async function GET(request: NextRequest) {
+  await connection();
+  
   const session =
     readShopifyCustomerSession(request);
 

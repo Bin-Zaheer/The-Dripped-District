@@ -2,7 +2,9 @@ import { randomBytes } from "node:crypto";
 import {
   NextRequest,
   NextResponse,
+  connection,
 } from "next/server";
+
 import {
   getShopifyAuthConfig,
   getShopifyOpenIdConfiguration,
@@ -11,22 +13,23 @@ import {
   type ShopifyPendingAuth,
 } from "@/lib/shopify-customer-auth";
 
-// export const runtime = "nodejs";
-
 export async function GET(request: NextRequest) {
+  await connection();
+
   try {
+    const searchParams =
+      request.nextUrl.searchParams;
+
+    const returnTo = safeShopifyReturnTo(
+      searchParams.get("returnTo"),
+    );
+
+    const promptNone =
+      searchParams.get("prompt") === "none";
+
     const auth = getShopifyAuthConfig();
     const openId =
       await getShopifyOpenIdConfiguration();
-    const returnTo = safeShopifyReturnTo(
-      request.nextUrl.searchParams.get(
-        "returnTo",
-      ),
-    );
-    const promptNone =
-      request.nextUrl.searchParams.get(
-        "prompt",
-      ) === "none";
 
     const pending: ShopifyPendingAuth = {
       state:
@@ -40,6 +43,7 @@ export async function GET(request: NextRequest) {
     const authorizationUrl = new URL(
       openId.authorization_endpoint,
     );
+
     authorizationUrl.searchParams.set(
       "scope",
       auth.scopes,
@@ -64,22 +68,27 @@ export async function GET(request: NextRequest) {
       "nonce",
       pending.nonce,
     );
-    if (promptNone)
+
+    if (promptNone) {
       authorizationUrl.searchParams.set(
         "prompt",
         "none",
       );
+    }
 
     const response = NextResponse.redirect(
       authorizationUrl,
     );
+
     setShopifyPendingCookie(response, pending);
+
     return response;
   } catch (error) {
     console.error(
       "Shopify login start failed:",
       error,
     );
+
     return NextResponse.json(
       {
         error:

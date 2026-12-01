@@ -142,7 +142,7 @@ export default function Footer({
   contactEmail,
   whatsappGroupUrl,
 }: FooterProps) {
-  const currentYear = new Date().getFullYear();
+  const currentYear = 2026;
 
   const socials: SocialLink[] = [
     ...(instagramUrl

@@ -540,6 +540,7 @@ async function shopifyFetch<T>(
   variables: Record<string, unknown>,
   noStore = false,
   buyerIp?: string,
+  cacheInUseCacheScope = false,
 ): Promise<T> {
   if (!SHOPIFY_STOREFRONT_ACCESS_TOKEN) {
     throw new Error(
@@ -566,7 +567,9 @@ async function shopifyFetch<T>(
       body: JSON.stringify({ query, variables }),
       ...(noStore
         ? { cache: "no-store" as const }
-        : { next: { revalidate: 60 } }),
+        : cacheInUseCacheScope
+          ? {}
+          : { next: { revalidate: 60 } }),
     },
   );
 
@@ -595,6 +598,8 @@ async function shopifyFetch<T>(
 export async function getProductByHandle(
   handle: string,
 ): Promise<ShopifyProduct | null> {
+  "use cache";
+  cacheLife("minutes");
   const data = await shopifyFetch<{
     product:
       | (Omit<
@@ -605,7 +610,13 @@ export async function getProductByHandle(
           variants: { nodes: ShopifyVariant[] };
         })
       | null;
-  }>(PRODUCT_BY_HANDLE_QUERY, { handle });
+  }>(
+    PRODUCT_BY_HANDLE_QUERY,
+    { handle },
+    false,
+    undefined,
+    true,
+  );
 
   if (!data.product) return null;
 
@@ -623,13 +634,20 @@ export async function getProductRecommendations(
   vendor = "",
   productType = "",
 ): Promise<ShopifyProductCard[]> {
+  "use cache";
+  cacheLife("minutes");
+
   const data = await shopifyFetch<{
     productRecommendations:
       | ShopifyProductCard[]
       | null;
-  }>(PRODUCT_RECOMMENDATIONS_QUERY, {
-    productId,
-  });
+  }>(
+    PRODUCT_RECOMMENDATIONS_QUERY,
+    { productId },
+    false,
+    undefined,
+    true,
+  );
 
   const recommended = (
     data.productRecommendations ?? []
@@ -639,22 +657,29 @@ export async function getProductRecommendations(
 
   if (recommended.length > 0) return recommended;
 
-  // New or low-traffic stores may not have Shopify-generated recommendations yet.
-  // In that case, show other products from the same brand/type as a useful fallback.
+  // Fallback: show products from the same brand or type.
   const term = vendor || productType;
   if (!term) return [];
 
   const field = vendor
     ? "vendor"
     : "product_type";
+
   const escapedTerm = term
     .replace(/\\/g, "\\\\")
     .replace(/"/g, '\\"');
+
   const fallbackData = await shopifyFetch<{
     products: { nodes: ShopifyProductCard[] };
-  }>(RELATED_PRODUCTS_FALLBACK_QUERY, {
-    searchQuery: `${field}:"${escapedTerm}"`,
-  });
+  }>(
+    RELATED_PRODUCTS_FALLBACK_QUERY,
+    {
+      searchQuery: `${field}:"${escapedTerm}"`,
+    },
+    false,
+    undefined,
+    true,
+  );
 
   return fallbackData.products.nodes
     .filter((product) => product.id !== productId)
@@ -1593,7 +1618,6 @@ async function resolveShopifyCollection(
       await shopifyFetch<ShopifyCollectionIndexPage>(
         SHOPIFY_COLLECTION_INDEX_QUERY,
         { first: 250, after: cursor },
-        true,
       );
 
     for (const candidate of result.collections
@@ -2093,10 +2117,12 @@ export async function getShopifyCollectionIndex(
   collections: ShopifyCollectionSummary[];
   pageInfo: ShopifyCollectionPageInfo;
 }> {
+  "use cache";
+  cacheLife("minutes");
+
   const requestedFirst = Number.isFinite(first)
     ? Math.trunc(first)
     : 250;
-
   const limit = Math.max(
     1,
     Math.min(requestedFirst, 250),
@@ -2106,6 +2132,8 @@ export async function getShopifyCollectionIndex(
     await shopifyFetch<ShopifyCollectionIndexPage>(
       SHOPIFY_COLLECTION_INDEX_QUERY,
       { first: limit, after },
+      false,
+      undefined,
       true,
     );
 
@@ -2178,9 +2206,18 @@ const SHOPIFY_POLICIES_QUERY = /* GraphQL */ `
 `;
 
 export async function getShopifyPolicies(): Promise<ShopifyPolicies> {
+  "use cache";
+  cacheLife("minutes");
+
   const data = await shopifyFetch<{
     shop: ShopifyPolicies;
-  }>(SHOPIFY_POLICIES_QUERY, {});
+  }>(
+    SHOPIFY_POLICIES_QUERY,
+    {},
+    false,
+    undefined,
+    true,
+  );
 
   return data.shop;
 }
