@@ -2,15 +2,22 @@ import React from "react";
 
 const Hero = () => {
   return (
-    <div className="relative w-full h-[600px]">
-      <div className="absolute inset-0">
+    // <div className="relative w-full h-[600px]">
+    <div className="relative w-full h-[700px] lg:h-[600px] overflow-hidden">
+      <picture className="absolute inset-0 block h-full w-full">
+        <source
+          media="(max-width: 960px)"
+          srcSet="/hero-mobile.webp"
+        />
+
         <img
           src="/hero.webp"
           alt="Hero"
-          className="w-full h-full object-cover"
+          className="h-full w-full object-cover object-center"
         />
-      </div>
+      </picture>
     </div>
+    // </div>
   );
 };
 
