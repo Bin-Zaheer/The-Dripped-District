@@ -24,3 +24,141 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Hide scrollbar for Chrome, Safari and Opera */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Hide scrollbar for IE, Edge and Firefox */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* =====================================
+   DRIPPED DISTRICT - TOP ANNOUNCEMENT
+===================================== */
+
+.dd-announcement {
+  position: relative;
+  z-index: 100;
+  width: 100%;
+  height: 36px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  background: #111111;
+  color: #ffffff;
+}
+
+.dd-announcement__viewport {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.dd-announcement__track {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  width: max-content;
+  height: 100%;
+  animation: dd-announcement-slide 28s linear
+    infinite;
+  will-change: transform;
+}
+
+.dd-announcement__group {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-around;
+  width: max-content;
+  min-width: 100vw;
+  height: 100%;
+  box-sizing: border-box;
+  gap: clamp(28px, 4vw, 58px);
+  padding: 0 clamp(20px, 3vw, 40px);
+}
+
+.dd-announcement__item {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+  text-decoration: none;
+  color: #eeeeee;
+
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  line-height: 1;
+  text-transform: uppercase;
+
+  transition: color 0.25s ease;
+}
+
+.dd-announcement__item:hover {
+  color: #d6b77e;
+}
+
+.dd-announcement__dot {
+  flex-shrink: 0;
+  color: #c9a66b;
+  font-size: 12px;
+}
+
+/* REAL CONTINUOUS INFINITE MOVEMENT */
+
+@keyframes dd-announcement-slide {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* MOBILE */
+
+@media (max-width: 640px) {
+  .dd-announcement {
+    height: 34px;
+  }
+
+  .dd-announcement__track {
+    animation-duration: 24s;
+  }
+
+  .dd-announcement__group {
+    gap: 30px;
+    padding: 0 20px;
+  }
+
+  .dd-announcement__item {
+    font-size: 8px;
+    letter-spacing: 0.13em;
+    gap: 9px;
+  }
+}
+
+/* ACCESSIBILITY */
+
+@media (prefers-reduced-motion: reduce) {
+  .dd-announcement__track {
+    animation-duration: 60s;
+  }
+}

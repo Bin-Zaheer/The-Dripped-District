@@ -1,0 +1,2400 @@
+import "server-only";
+import { cacheLife } from "next/cache";
+
+const SHOPIFY_API_VERSION =
+  process.env.SHOPIFY_API_VERSION || "2026-10";
+const RAW_SHOPIFY_STORE_DOMAIN =
+  process.env.SHOPIFY_STORE_DOMAIN;
+const SHOPIFY_STOREFRONT_ACCESS_TOKEN =
+  process.env.SHOPIFY_STOREFRONT_ACCESS_TOKEN;
+
+export type ShopifyMoney = {
+  amount: string;
+  currencyCode: string;
+};
+
+export type ShopifyImage = {
+  url: string;
+  altText: string | null;
+  width: number | null;
+  height: number | null;
+};
+
+export type ShopifySelectedOption = {
+  name: string;
+  value: string;
+};
+
+export type ShopifyVariant = {
+  id: string;
+  title: string;
+  sku: string | null;
+  image: ShopifyImage | null;
+  availableForSale: boolean;
+  price: ShopifyMoney;
+  compareAtPrice: ShopifyMoney | null;
+  selectedOptions: ShopifySelectedOption[];
+};
+
+export type ShopifyProduct = {
+  id: string;
+  handle: string;
+  title: string;
+  description: string;
+  descriptionHtml: string;
+  seo: ShopifySEO;
+  vendor: string;
+  productType: string;
+  tags: string[];
+  availableForSale: boolean;
+  featuredImage: ShopifyImage | null;
+  images: ShopifyImage[];
+  options: ShopifyProductOption[];
+  variants: ShopifyVariant[];
+};
+
+export type ShopifyProductCard = {
+  id: string;
+  handle: string;
+  title: string;
+  vendor: string;
+  availableForSale: boolean;
+  featuredImage: ShopifyImage | null;
+  priceRange: {
+    minVariantPrice: ShopifyMoney;
+  };
+  productType?: string;
+};
+
+export type ShopifyCartLine = {
+  id: string;
+  quantity: number;
+  cost: {
+    amountPerQuantity: ShopifyMoney;
+    subtotalAmount: ShopifyMoney;
+    totalAmount: ShopifyMoney;
+  };
+  merchandise: {
+    id: string;
+    title: string;
+    sku: string | null;
+    image: ShopifyImage | null;
+    selectedOptions: ShopifySelectedOption[];
+    product: {
+      title: string;
+      handle: string;
+      vendor: string;
+      featuredImage: ShopifyImage | null;
+    };
+  };
+};
+
+export type ShopifyCartDetails = {
+  id: string;
+  checkoutUrl: string;
+  totalQuantity: number;
+  cost: {
+    subtotalAmount: ShopifyMoney;
+    totalAmount: ShopifyMoney;
+  };
+  lines: ShopifyCartLine[];
+};
+
+export type ShopifyListingProduct =
+  ShopifyProductCard & {
+    tags: string[];
+    images: ShopifyImage[];
+    compareAtPriceRange: {
+      minVariantPrice: ShopifyMoney;
+    };
+  };
+
+export type ShopifyListingPage = {
+  products: ShopifyListingProduct[];
+  pageInfo: {
+    hasNextPage: boolean;
+    endCursor: string | null;
+  };
+};
+
+type GraphQLResponse<T> = {
+  data?: T;
+  errors?: { message: string }[];
+};
+
+export type ShopifySEO = {
+  title: string | null;
+  description: string | null;
+};
+
+const COLLECTION_SEO_BY_HANDLE_QUERY = /* GraphQL */ `
+  query CollectionSeoByHandle($handle: String!) {
+    collection(handle: $handle) {
+      id
+      handle
+      title
+      description
+
+      seo {
+        title
+        description
+      }
+
+      image {
+        url
+        altText
+        width
+        height
+      }
+    }
+  }
+`;
+
+const PRODUCT_BY_HANDLE_QUERY = /* GraphQL */ `
+  query ProductByHandle($handle: String!) {
+    product(handle: $handle) {
+      id
+      handle
+      title
+      description
+      descriptionHtml
+      seo {
+        title
+        description
+      }
+      vendor
+      productType
+      tags
+      availableForSale
+      featuredImage {
+        url
+        altText
+        width
+        height
+      }
+      images(first: 24) {
+        nodes {
+          url
+          altText
+          width
+          height
+        }
+      }
+      options {
+        name
+        values
+      }
+      variants(first: 100) {
+        nodes {
+          id
+          title
+          sku
+          image {
+            url
+            altText
+            width
+            height
+          }
+          availableForSale
+          price {
+            amount
+            currencyCode
+          }
+          compareAtPrice {
+            amount
+            currencyCode
+          }
+          selectedOptions {
+            name
+            value
+          }
+        }
+      }
+    }
+  }
+`;
+
+const PRODUCT_RECOMMENDATIONS_QUERY = /* GraphQL */ `
+  query ProductRecommendations($productId: ID!) {
+    productRecommendations(
+      productId: $productId
+      intent: RELATED
+    ) {
+      id
+      handle
+      title
+      vendor
+      availableForSale
+      featuredImage {
+        url
+        altText
+        width
+        height
+      }
+      priceRange {
+        minVariantPrice {
+          amount
+          currencyCode
+        }
+      }
+    }
+  }
+`;
+
+const RELATED_PRODUCTS_FALLBACK_QUERY = /* GraphQL */ `
+  query RelatedProductsFallback(
+    $searchQuery: String!
+  ) {
+    products(
+      first: 12
+      query: $searchQuery
+      sortKey: BEST_SELLING
+    ) {
+      nodes {
+        id
+        handle
+        title
+        vendor
+        availableForSale
+        featuredImage {
+          url
+          altText
+          width
+          height
+        }
+        priceRange {
+          minVariantPrice {
+            amount
+            currencyCode
+          }
+        }
+      }
+    }
+  }
+`;
+
+const SHOPIFY_PRODUCT_SEARCH_QUERY = /* GraphQL */ `
+  query SearchProducts(
+    $query: String!
+    $first: Int!
+  ) {
+    search(
+      query: $query
+      first: $first
+      types: [PRODUCT]
+      sortKey: RELEVANCE
+    ) {
+      nodes {
+        ... on Product {
+          id
+          handle
+          title
+          vendor
+          availableForSale
+
+          featuredImage {
+            url
+            altText
+            width
+            height
+          }
+
+          priceRange {
+            minVariantPrice {
+              amount
+              currencyCode
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
+const CREATE_CART_MUTATION = /* GraphQL */ `
+  mutation CreateCart($lines: [CartLineInput!]) {
+    cartCreate(input: { lines: $lines }) {
+      cart {
+        id
+        checkoutUrl
+        totalQuantity
+      }
+      userErrors {
+        field
+        message
+      }
+    }
+  }
+`;
+
+const CART_QUERY = /* GraphQL */ `
+  query GetCart($cartId: ID!) {
+    cart(id: $cartId) {
+      id
+      checkoutUrl
+      totalQuantity
+      cost {
+        subtotalAmount {
+          amount
+          currencyCode
+        }
+        totalAmount {
+          amount
+          currencyCode
+        }
+      }
+      lines(first: 50) {
+        nodes {
+          id
+          quantity
+          cost {
+            amountPerQuantity {
+              amount
+              currencyCode
+            }
+            subtotalAmount {
+              amount
+              currencyCode
+            }
+            totalAmount {
+              amount
+              currencyCode
+            }
+          }
+          merchandise {
+            ... on ProductVariant {
+              id
+              title
+              sku
+              image {
+                url
+                altText
+                width
+                height
+              }
+              selectedOptions {
+                name
+                value
+              }
+              product {
+                title
+                handle
+                vendor
+                featuredImage {
+                  url
+                  altText
+                  width
+                  height
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
+const CART_LINES_UPDATE_MUTATION = /* GraphQL */ `
+  mutation UpdateCartLines(
+    $cartId: ID!
+    $lines: [CartLineUpdateInput!]!
+  ) {
+    cartLinesUpdate(
+      cartId: $cartId
+      lines: $lines
+    ) {
+      cart {
+        id
+      }
+      userErrors {
+        field
+        message
+      }
+    }
+  }
+`;
+
+const CART_LINES_REMOVE_MUTATION = /* GraphQL */ `
+  mutation RemoveCartLines(
+    $cartId: ID!
+    $lineIds: [ID!]!
+  ) {
+    cartLinesRemove(
+      cartId: $cartId
+      lineIds: $lineIds
+    ) {
+      cart {
+        id
+      }
+      userErrors {
+        field
+        message
+      }
+    }
+  }
+`;
+
+const ADD_LINES_TO_CART_MUTATION = /* GraphQL */ `
+  mutation AddLinesToCart(
+    $cartId: ID!
+    $lines: [CartLineInput!]!
+  ) {
+    cartLinesAdd(cartId: $cartId, lines: $lines) {
+      cart {
+        id
+        checkoutUrl
+        totalQuantity
+      }
+      userErrors {
+        field
+        message
+      }
+    }
+  }
+`;
+
+const SHOPIFY_LISTING_PRODUCTS_QUERY = /* GraphQL */ `
+  query ShopifyListingProducts(
+    $first: Int!
+    $after: String
+  ) {
+    products(
+      first: $first
+      after: $after
+      sortKey: CREATED_AT
+      reverse: true
+    ) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      nodes {
+        id
+        handle
+        title
+        vendor
+        productType
+        tags
+        availableForSale
+        featuredImage {
+          url
+          altText
+          width
+          height
+        }
+        images(first: 2) {
+          nodes {
+            url
+            altText
+            width
+            height
+          }
+        }
+        priceRange {
+          minVariantPrice {
+            amount
+            currencyCode
+          }
+        }
+        compareAtPriceRange {
+          minVariantPrice {
+            amount
+            currencyCode
+          }
+        }
+      }
+    }
+  }
+`;
+
+function getShopifyDomain() {
+  const raw = RAW_SHOPIFY_STORE_DOMAIN?.trim();
+  if (!raw) {
+    throw new Error(
+      "Shopify is not configured. Add SHOPIFY_STORE_DOMAIN to .env.local using your permanent your-store.myshopify.com domain.",
+    );
+  }
+
+  const domain = raw
+    .replace(/^https?:\/\//i, "")
+    .split("/")[0]
+    .replace(/\/+$/, "")
+    .toLowerCase();
+
+  if (
+    !/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(
+      domain,
+    )
+  ) {
+    throw new Error(
+      `Invalid SHOPIFY_STORE_DOMAIN: "${raw}". Use the full permanent domain, for example your-store.myshopify.com (without https:// or a path).`,
+    );
+  }
+
+  return domain;
+}
+
+async function shopifyFetch<T>(
+  query: string,
+  variables: Record<string, unknown>,
+  noStore = false,
+  buyerIp?: string,
+): Promise<T> {
+  if (!SHOPIFY_STOREFRONT_ACCESS_TOKEN) {
+    throw new Error(
+      "Shopify is not configured. Add SHOPIFY_STOREFRONT_ACCESS_TOKEN to .env.local.",
+    );
+  }
+
+  const domain = getShopifyDomain();
+  const response = await fetch(
+    `https://${domain}/api/${SHOPIFY_API_VERSION}/graphql.json`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Shopify-Storefront-Access-Token":
+          SHOPIFY_STOREFRONT_ACCESS_TOKEN,
+        ...(buyerIp
+          ? {
+              "Shopify-Storefront-Buyer-IP":
+                buyerIp,
+            }
+          : {}),
+      },
+      body: JSON.stringify({ query, variables }),
+      ...(noStore
+        ? { cache: "no-store" as const }
+        : { next: { revalidate: 60 } }),
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error(
+      `Shopify Storefront API request failed (${response.status}).`,
+    );
+  }
+
+  const result =
+    (await response.json()) as GraphQLResponse<T>;
+  if (result.errors?.length) {
+    throw new Error(
+      result.errors
+        .map((error) => error.message)
+        .join("; "),
+    );
+  }
+  if (!result.data)
+    throw new Error(
+      "Shopify returned an empty response.",
+    );
+  return result.data;
+}
+
+export async function getProductByHandle(
+  handle: string,
+): Promise<ShopifyProduct | null> {
+  const data = await shopifyFetch<{
+    product:
+      | (Omit<
+          ShopifyProduct,
+          "images" | "variants"
+        > & {
+          images: { nodes: ShopifyImage[] };
+          variants: { nodes: ShopifyVariant[] };
+        })
+      | null;
+  }>(PRODUCT_BY_HANDLE_QUERY, { handle });
+
+  if (!data.product) return null;
+
+  const { images, variants, ...product } =
+    data.product;
+  return {
+    ...product,
+    images: images.nodes,
+    variants: variants.nodes,
+  };
+}
+
+export async function getProductRecommendations(
+  productId: string,
+  vendor = "",
+  productType = "",
+): Promise<ShopifyProductCard[]> {
+  const data = await shopifyFetch<{
+    productRecommendations:
+      | ShopifyProductCard[]
+      | null;
+  }>(PRODUCT_RECOMMENDATIONS_QUERY, {
+    productId,
+  });
+
+  const recommended = (
+    data.productRecommendations ?? []
+  )
+    .filter((product) => product.id !== productId)
+    .slice(0, 4);
+
+  if (recommended.length > 0) return recommended;
+
+  // New or low-traffic stores may not have Shopify-generated recommendations yet.
+  // In that case, show other products from the same brand/type as a useful fallback.
+  const term = vendor || productType;
+  if (!term) return [];
+
+  const field = vendor
+    ? "vendor"
+    : "product_type";
+  const escapedTerm = term
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"');
+  const fallbackData = await shopifyFetch<{
+    products: { nodes: ShopifyProductCard[] };
+  }>(RELATED_PRODUCTS_FALLBACK_QUERY, {
+    searchQuery: `${field}:"${escapedTerm}"`,
+  });
+
+  return fallbackData.products.nodes
+    .filter((product) => product.id !== productId)
+    .slice(0, 4);
+}
+
+export async function createShopifyCart(
+  variantId: string,
+  quantity: number,
+  buyerIp?: string,
+) {
+  const data = await shopifyFetch<{
+    cartCreate: {
+      cart: {
+        id: string;
+        checkoutUrl: string;
+        totalQuantity: number;
+      } | null;
+      userErrors: {
+        field: string[] | null;
+        message: string;
+      }[];
+    };
+  }>(
+    CREATE_CART_MUTATION,
+    {
+      lines: [
+        { merchandiseId: variantId, quantity },
+      ],
+    },
+    true,
+    buyerIp,
+  );
+
+  const result = data.cartCreate;
+  if (result.userErrors.length) {
+    throw new Error(
+      result.userErrors
+        .map((error) => error.message)
+        .join("; "),
+    );
+  }
+  if (!result.cart)
+    throw new Error(
+      "Shopify could not create the cart.",
+    );
+  return result.cart;
+}
+
+export async function addLineToShopifyCart(
+  variantId: string,
+  quantity: number,
+  cartId?: string | null,
+  buyerIp?: string,
+): Promise<ShopifyCartDetails> {
+  // First addition: create Shopify cart.
+  if (!cartId) {
+    const createdCart = await createShopifyCart(
+      variantId,
+      quantity,
+      buyerIp,
+    );
+
+    // Fetch complete cart with lines and costs.
+    const completeCart = await getShopifyCart(
+      createdCart.id,
+    );
+
+    if (!completeCart) {
+      throw new Error(
+        "Shopify created the cart but could not load its details.",
+      );
+    }
+
+    return completeCart;
+  }
+
+  // Additional products: add to existing cart.
+  const data = await shopifyFetch<{
+    cartLinesAdd: {
+      cart: { id: string } | null;
+      userErrors: {
+        field: string[] | null;
+        message: string;
+      }[];
+    };
+  }>(
+    ADD_LINES_TO_CART_MUTATION,
+    {
+      cartId,
+      lines: [
+        {
+          merchandiseId: variantId,
+          quantity,
+        },
+      ],
+    },
+    true,
+    buyerIp,
+  );
+
+  const result = data.cartLinesAdd;
+
+  if (result.userErrors.length > 0) {
+    throw new Error(
+      result.userErrors
+        .map((error) => error.message)
+        .join("; "),
+    );
+  }
+
+  if (!result.cart) {
+    throw new Error(
+      "Shopify could not update the cart.",
+    );
+  }
+
+  // Return the complete updated cart.
+  return fetchUpdatedCart(result.cart.id);
+}
+
+export type ShopifyProductOption = {
+  name: string;
+  values: string[];
+};
+
+export async function getShopifyCart(
+  cartId: string,
+): Promise<ShopifyCartDetails | null> {
+  const data = await shopifyFetch<{
+    cart:
+      | (Omit<ShopifyCartDetails, "lines"> & {
+          lines: { nodes: ShopifyCartLine[] };
+        })
+      | null;
+  }>(CART_QUERY, { cartId }, true);
+
+  if (!data.cart) return null;
+
+  const { lines, ...cart } = data.cart;
+
+  return {
+    ...cart,
+    lines: lines.nodes,
+  };
+}
+
+// Internal helper: always return the complete updated cart.
+async function fetchUpdatedCart(
+  cartId: string,
+): Promise<ShopifyCartDetails> {
+  const cart = await getShopifyCart(cartId);
+
+  if (!cart) {
+    throw new Error(
+      "Your Shopify cart has expired. Please add the item again.",
+    );
+  }
+
+  return cart;
+}
+
+export async function updateShopifyCartLine(
+  cartId: string,
+  lineId: string,
+  quantity: number,
+): Promise<ShopifyCartDetails> {
+  if (
+    !Number.isInteger(quantity) ||
+    quantity < 1 ||
+    quantity > 10
+  ) {
+    throw new Error("Invalid cart quantity.");
+  }
+
+  const data = await shopifyFetch<{
+    cartLinesUpdate: {
+      cart: { id: string } | null;
+      userErrors: {
+        field: string[] | null;
+        message: string;
+      }[];
+    };
+  }>(
+    CART_LINES_UPDATE_MUTATION,
+    {
+      cartId,
+      lines: [{ id: lineId, quantity }],
+    },
+    true,
+  );
+
+  const result = data.cartLinesUpdate;
+
+  if (result.userErrors.length > 0) {
+    throw new Error(
+      result.userErrors
+        .map((error) => error.message)
+        .join("; "),
+    );
+  }
+
+  if (!result.cart) {
+    throw new Error(
+      "Could not update cart quantity.",
+    );
+  }
+
+  return fetchUpdatedCart(result.cart.id);
+}
+
+export async function removeShopifyCartLine(
+  cartId: string,
+  lineId: string,
+): Promise<ShopifyCartDetails> {
+  const data = await shopifyFetch<{
+    cartLinesRemove: {
+      cart: { id: string } | null;
+      userErrors: {
+        field: string[] | null;
+        message: string;
+      }[];
+    };
+  }>(
+    CART_LINES_REMOVE_MUTATION,
+    {
+      cartId,
+      lineIds: [lineId],
+    },
+    true,
+  );
+
+  const result = data.cartLinesRemove;
+
+  if (result.userErrors.length > 0) {
+    throw new Error(
+      result.userErrors
+        .map((error) => error.message)
+        .join("; "),
+    );
+  }
+
+  if (!result.cart) {
+    throw new Error(
+      "Could not remove cart item.",
+    );
+  }
+
+  return fetchUpdatedCart(result.cart.id);
+}
+
+export async function searchShopifyProducts(
+  searchTerm: string,
+  limit = 6,
+): Promise<ShopifyProductCard[]> {
+  const term = searchTerm
+    .trim()
+    .replace(/\s+/g, " ");
+
+  if (term.length < 2) return [];
+
+  if (term.length > 100) {
+    throw new Error(
+      "Search term must not exceed 100 characters.",
+    );
+  }
+
+  const first = Math.max(1, Math.min(limit, 24));
+
+  // Escape special Shopify search characters.
+  const escapedTerm = term.replace(
+    /([\\:"()])/g,
+    "\\$1",
+  );
+
+  // Search product titles, vendors, descriptions,
+  // product types and tags.
+  const searchQuery = [
+    `"${escapedTerm}"`,
+    `vendor:"${escapedTerm}"`,
+    `title:"${escapedTerm}"`,
+    `product_type:"${escapedTerm}"`,
+    `tag:"${escapedTerm}"`,
+  ].join(" OR ");
+
+  const data = await shopifyFetch<{
+    search: {
+      nodes: ShopifyProductCard[];
+    };
+  }>(
+    SHOPIFY_PRODUCT_SEARCH_QUERY,
+    {
+      query: searchQuery,
+      first,
+    },
+    true,
+  );
+
+  // Remove duplicate products while preserving relevance.
+  const uniqueProducts = new Map<
+    string,
+    ShopifyProductCard
+  >();
+
+  for (const product of data.search.nodes) {
+    uniqueProducts.set(product.id, product);
+  }
+
+  return Array.from(
+    uniqueProducts.values(),
+  ).slice(0, first);
+}
+
+export async function getShopifyProductListing(
+  first = 250,
+  after: string | null = null,
+): Promise<ShopifyListingPage> {
+  const limit = Math.max(
+    1,
+    Math.min(Math.trunc(first), 250),
+  );
+
+  const data = await shopifyFetch<{
+    products: {
+      nodes: Array<
+        Omit<ShopifyListingProduct, "images"> & {
+          images: { nodes: ShopifyImage[] };
+        }
+      >;
+      pageInfo: {
+        hasNextPage: boolean;
+        endCursor: string | null;
+      };
+    };
+  }>(
+    SHOPIFY_LISTING_PRODUCTS_QUERY,
+    { first: limit, after },
+    true,
+  );
+
+  return {
+    products: data.products.nodes.map(
+      ({ images, ...product }) => ({
+        ...product,
+        images: images.nodes,
+      }),
+    ),
+    pageInfo: data.products.pageInfo,
+  };
+}
+
+/*
+  REPLACE the previous Shopify Collections block at the bottom of lib/shopify.ts
+  with this entire block. Do not append a duplicate block.
+
+  It reuses the existing private shopifyFetch(), ShopifyImage,
+  ShopifyMoney and ShopifyProductCard definitions.
+*/
+
+export type ShopifyCollectionProduct =
+  ShopifyProductCard & {
+    tags: string[];
+    images: ShopifyImage[];
+    compareAtPriceRange: {
+      minVariantPrice: ShopifyMoney;
+    };
+  };
+
+export type ShopifyCollectionSummary = {
+  id: string;
+  handle: string;
+  title: string;
+  description: string;
+  image: ShopifyImage | null;
+  source?:
+    | "shopify-collection"
+    | "product-search";
+};
+
+export type ShopifyCollectionPageInfo = {
+  hasNextPage: boolean;
+  endCursor: string | null;
+};
+
+export type ShopifyCollectionListing = {
+  collection: ShopifyCollectionSummary;
+  products: ShopifyCollectionProduct[];
+  pageInfo: ShopifyCollectionPageInfo;
+};
+
+type ShopifyCollectionCandidate =
+  ShopifyCollectionSummary;
+
+const SHOPIFY_COLLECTION_BY_HANDLE_QUERY = /* GraphQL */ `
+  query ShopifyCollectionByHandle(
+    $handle: String!
+    $first: Int!
+    $after: String
+  ) {
+    collection(handle: $handle) {
+      id
+      handle
+      title
+      description
+      image {
+        url
+        altText
+        width
+        height
+      }
+      products(first: $first, after: $after) {
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+        nodes {
+          id
+          handle
+          title
+          vendor
+          productType
+          tags
+          availableForSale
+          featuredImage {
+            url
+            altText
+            width
+            height
+          }
+          images(first: 2) {
+            nodes {
+              url
+              altText
+              width
+              height
+            }
+          }
+          priceRange {
+            minVariantPrice {
+              amount
+              currencyCode
+            }
+          }
+          compareAtPriceRange {
+            minVariantPrice {
+              amount
+              currencyCode
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
+const SHOPIFY_COLLECTION_TITLE_SEARCH_QUERY = /* GraphQL */ `
+  query ShopifyCollectionTitleSearch(
+    $query: String!
+    $first: Int!
+  ) {
+    collections(
+      first: $first
+      query: $query
+      sortKey: RELEVANCE
+    ) {
+      nodes {
+        id
+        handle
+        title
+        description
+        image {
+          url
+          altText
+          width
+          height
+        }
+      }
+    }
+  }
+`;
+
+function normaliseShopifyCollectionName(
+  value: string,
+): string {
+  return value
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function getShopifyCollectionMatchScore(
+  requestedSlug: string,
+  candidate: ShopifyCollectionCandidate,
+): number {
+  const wanted = normaliseShopifyCollectionName(
+    requestedSlug,
+  );
+  const title = normaliseShopifyCollectionName(
+    candidate.title,
+  );
+  const handle = normaliseShopifyCollectionName(
+    candidate.handle,
+  );
+
+  if (!wanted || (!title && !handle)) return 0;
+  if (handle === wanted) return 100;
+  if (title === wanted) return 100;
+  if (title.startsWith(`${wanted} `)) return 90;
+  if (handle.startsWith(`${wanted} `)) return 85;
+
+  const wantedWords = wanted
+    .split(" ")
+    .filter(Boolean);
+  const titleWords = new Set(
+    title.split(" ").filter(Boolean),
+  );
+  const handleWords = new Set(
+    handle.split(" ").filter(Boolean),
+  );
+
+  if (
+    wantedWords.length > 0 &&
+    wantedWords.every((word) =>
+      titleWords.has(word),
+    )
+  ) {
+    return 75;
+  }
+  if (
+    wantedWords.length > 0 &&
+    wantedWords.every((word) =>
+      handleWords.has(word),
+    )
+  ) {
+    return 70;
+  }
+  if (title.includes(wanted)) return 60;
+  if (handle.includes(wanted)) return 55;
+  return 0;
+}
+
+async function resolveShopifyCollectionHandle(
+  requestedSlug: string,
+): Promise<string | null> {
+  // First try the exact Shopify handle. This is the fastest and most precise path.
+  const exact = await shopifyFetch<{
+    collection: { handle: string } | null;
+  }>(
+    /* GraphQL */ `
+      query ShopifyExactCollectionHandle(
+        $handle: String!
+      ) {
+        collection(handle: $handle) {
+          handle
+        }
+      }
+    `,
+    { handle: requestedSlug },
+    true,
+  );
+
+  if (exact.collection?.handle)
+    return exact.collection.handle;
+
+  // If the URL slug is a short label (e.g. "hoodies") but the Shopify
+  // collection is titled "Hoodies & Sweatshirts" and has a longer handle,
+  // search the published Storefront collections by title and resolve it.
+  const searchTerm = requestedSlug
+    .replace(/-/g, " ")
+    .trim();
+  const escapedSearchTerm = searchTerm
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"');
+  const searchQuery = `title:"${escapedSearchTerm}"`;
+
+  const matches = await shopifyFetch<{
+    collections: {
+      nodes: ShopifyCollectionCandidate[];
+    };
+  }>(
+    SHOPIFY_COLLECTION_TITLE_SEARCH_QUERY,
+    { query: searchQuery, first: 50 },
+    true,
+  );
+
+  const ranked = (
+    matches.collections?.nodes ?? []
+  )
+    .map((candidate) => ({
+      candidate,
+      score: getShopifyCollectionMatchScore(
+        requestedSlug,
+        candidate,
+      ),
+    }))
+    .filter((item) => item.score > 0)
+    .sort((a, b) => {
+      if (b.score !== a.score)
+        return b.score - a.score;
+      // When two titles are equally relevant, prefer the more specific/shorter match.
+      return (
+        a.candidate.title.length -
+        b.candidate.title.length
+      );
+    });
+
+  return ranked[0]?.candidate.handle ?? null;
+}
+
+/**
+ * Fetch a Shopify collection using either its exact handle or a matching
+ * published collection title. URL aliases such as /collections/hoodies can
+ * therefore resolve to a Shopify collection titled "Hoodies & Sweatshirts".
+ */
+
+/*
+  SHOPIFY COLLECTION + SALE HELPERS
+
+  INTEGRATION:
+  Replace the previous Shopify Collections helper block at the bottom of your
+  existing lib/shopify.ts with this complete block. Do not replace the original
+  Shopify helper above it. Do not append this beside the old block, or duplicate
+  type/function names will be created.
+
+  This block reuses the existing private shopifyFetch(), ShopifyImage,
+  ShopifyMoney and ShopifyProductCard definitions in lib/shopify.ts.
+*/
+
+// -----------------------------------------------------------------------------
+// COLLECTIONS
+// -----------------------------------------------------------------------------
+
+type ShopifyCollectionIndexPage = {
+  collections: {
+    nodes: ShopifyCollectionCandidate[];
+    pageInfo: {
+      hasNextPage: boolean;
+      endCursor: string | null;
+    };
+  };
+};
+
+const SHOPIFY_COLLECTION_INDEX_QUERY = /* GraphQL */ `
+  query ShopifyCollectionIndex(
+    $first: Int!
+    $after: String
+  ) {
+    collections(
+      first: $first
+      after: $after
+      sortKey: TITLE
+    ) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      nodes {
+        id
+        handle
+        title
+        description
+        image {
+          url
+          altText
+          width
+          height
+        }
+      }
+    }
+  }
+`;
+
+const SHOPIFY_COLLECTION_PRODUCTS_QUERY = /* GraphQL */ `
+  query ShopifyCollectionProducts(
+    $handle: String!
+    $first: Int!
+    $after: String
+  ) {
+    collection(handle: $handle) {
+      id
+      handle
+      title
+      description
+      image {
+        url
+        altText
+        width
+        height
+      }
+      products(first: $first, after: $after) {
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+        nodes {
+          id
+          handle
+          title
+          vendor
+          productType
+          tags
+          availableForSale
+          featuredImage {
+            url
+            altText
+            width
+            height
+          }
+          images(first: 2) {
+            nodes {
+              url
+              altText
+              width
+              height
+            }
+          }
+          priceRange {
+            minVariantPrice {
+              amount
+              currencyCode
+            }
+          }
+          compareAtPriceRange {
+            minVariantPrice {
+              amount
+              currencyCode
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
+const SHOPIFY_COLLECTION_PRODUCT_SEARCH_QUERY = /* GraphQL */ `
+  query ShopifyProductsForCollectionSlug(
+    $query: String!
+    $first: Int!
+    $after: String
+  ) {
+    products(
+      first: $first
+      after: $after
+      query: $query
+      sortKey: RELEVANCE
+    ) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      nodes {
+        id
+        handle
+        title
+        vendor
+        productType
+        tags
+        availableForSale
+        featuredImage {
+          url
+          altText
+          width
+          height
+        }
+        images(first: 2) {
+          nodes {
+            url
+            altText
+            width
+            height
+          }
+        }
+        priceRange {
+          minVariantPrice {
+            amount
+            currencyCode
+          }
+        }
+        compareAtPriceRange {
+          minVariantPrice {
+            amount
+            currencyCode
+          }
+        }
+      }
+    }
+  }
+`;
+
+function normaliseCollectionText(
+  value: string,
+): string {
+  return value
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function canonicalCollectionWord(
+  value: string,
+): string {
+  const irregular: Record<string, string> = {
+    accessories: "accessory",
+    hoodies: "hoodie",
+    sweatshirts: "sweatshirt",
+    shirts: "shirt",
+    jackets: "jacket",
+    tracksuits: "tracksuit",
+    joggers: "jogger",
+    cargos: "cargo",
+    trainers: "trainer",
+    sneakers: "sneaker",
+    trousers: "trouser",
+    jeans: "jean",
+    boots: "boot",
+    caps: "cap",
+    bags: "bag",
+    wallets: "wallet",
+    watches: "watch",
+  };
+  if (irregular[value]) return irregular[value];
+  if (value.length > 4 && value.endsWith("ies")) {
+    return `${value.slice(0, -3)}y`;
+  }
+  if (
+    value.length > 3 &&
+    value.endsWith("s") &&
+    !value.endsWith("ss")
+  ) {
+    return value.slice(0, -1);
+  }
+  return value;
+}
+
+function collectionWords(
+  value: string,
+): string[] {
+  return normaliseCollectionText(value)
+    .split(" ")
+    .filter(Boolean)
+    .map(canonicalCollectionWord);
+}
+
+function scoreCollectionCandidate(
+  requestedSlug: string,
+  candidate: ShopifyCollectionCandidate,
+): number {
+  const wanted = normaliseCollectionText(
+    requestedSlug.replace(/-/g, " "),
+  );
+  const title = normaliseCollectionText(
+    candidate.title,
+  );
+  const handle = normaliseCollectionText(
+    candidate.handle.replace(/-/g, " "),
+  );
+  const wantedWords = collectionWords(wanted);
+  const candidateWords = new Set([
+    ...collectionWords(title),
+    ...collectionWords(handle),
+  ]);
+
+  if (!wanted || !candidateWords.size) return 0;
+  if (handle === wanted) return 1200;
+  if (title === wanted) return 1150;
+  if (title.startsWith(`${wanted} `)) return 1050;
+  if (handle.startsWith(`${wanted} `))
+    return 1000;
+  if (
+    wantedWords.every((word) =>
+      candidateWords.has(word),
+    )
+  ) {
+    return 900 + wantedWords.length;
+  }
+  if (
+    wantedWords.length === 1 &&
+    candidateWords.has(wantedWords[0])
+  ) {
+    return 800;
+  }
+  return 0;
+}
+
+async function resolveShopifyCollection(
+  requestedSlug: string,
+): Promise<ShopifyCollectionCandidate | null> {
+  const exact = await shopifyFetch<{
+    collection: ShopifyCollectionCandidate | null;
+  }>(
+    /* GraphQL */ `
+      query ExactShopifyCollection(
+        $handle: String!
+      ) {
+        collection(handle: $handle) {
+          id
+          handle
+          title
+          description
+          image {
+            url
+            altText
+            width
+            height
+          }
+        }
+      }
+    `,
+    { handle: requestedSlug },
+    true,
+  );
+
+  if (exact.collection) return exact.collection;
+
+  // Do not rely on Shopify's title search parser for short aliases such as
+  // "hoodies" -> "Hoodies & Sweatshirts". Read the published collection index
+  // and compare the slug with each real collection title and handle instead.
+  let cursor: string | null = null;
+  let best: {
+    candidate: ShopifyCollectionCandidate;
+    score: number;
+  } | null = null;
+  let pageCount = 0;
+  const MAX_COLLECTION_INDEX_PAGES = 8;
+
+  do {
+    const result: ShopifyCollectionIndexPage =
+      await shopifyFetch<ShopifyCollectionIndexPage>(
+        SHOPIFY_COLLECTION_INDEX_QUERY,
+        { first: 250, after: cursor },
+        true,
+      );
+
+    for (const candidate of result.collections
+      .nodes) {
+      const score = scoreCollectionCandidate(
+        requestedSlug,
+        candidate,
+      );
+      if (
+        score > 0 &&
+        (!best ||
+          score > best.score ||
+          (score === best.score &&
+            candidate.title.length <
+              best.candidate.title.length))
+      ) {
+        best = { candidate, score };
+      }
+    }
+
+    cursor =
+      result.collections.pageInfo.endCursor;
+    pageCount += 1;
+
+    if (best?.score && best.score >= 1000) break;
+    if (!result.collections.pageInfo.hasNextPage)
+      break;
+  } while (
+    cursor &&
+    pageCount < MAX_COLLECTION_INDEX_PAGES
+  );
+
+  return best?.candidate ?? null;
+}
+
+function readableCollectionTitle(
+  handle: string,
+): string {
+  return handle
+    .replace(/-/g, " ")
+    .replace(/\b[a-z]/g, (letter) =>
+      letter.toUpperCase(),
+    );
+}
+
+function mapShopifyCollectionProducts(
+  products: Array<
+    Omit<ShopifyCollectionProduct, "images"> & {
+      images: { nodes: ShopifyImage[] };
+    }
+  >,
+): ShopifyCollectionProduct[] {
+  return products.map(
+    ({ images, ...product }) => ({
+      ...product,
+      images: images.nodes,
+    }),
+  );
+}
+
+async function searchProductsForCollectionSlug(
+  slug: string,
+  first: number,
+  after: string | null,
+): Promise<{
+  products: ShopifyCollectionProduct[];
+  pageInfo: ShopifyCollectionPageInfo;
+}> {
+  // This fallback is useful when products are present in the catalogue but the
+  // merchant has not assigned them to a Shopify collection yet.
+  const searchTerm = slug
+    .replace(/-/g, " ")
+    .trim();
+  const data = await shopifyFetch<{
+    products: {
+      nodes: Array<
+        Omit<
+          ShopifyCollectionProduct,
+          "images"
+        > & {
+          images: { nodes: ShopifyImage[] };
+        }
+      >;
+      pageInfo: ShopifyCollectionPageInfo;
+    };
+  }>(
+    SHOPIFY_COLLECTION_PRODUCT_SEARCH_QUERY,
+    { query: searchTerm, first, after },
+    true,
+  );
+
+  return {
+    products: mapShopifyCollectionProducts(
+      data.products.nodes,
+    ),
+    pageInfo: data.products.pageInfo,
+  };
+}
+
+/**
+ * Fetch a real Shopify collection by handle, or resolve a short URL slug against
+ * published collection titles. If the collection exists but contains no
+ * products, a Shopify product-search fallback tries the same slug before the
+ * page displays its genuine empty state.
+ */
+export async function getShopifyCollectionByHandle(
+  handle: string,
+  first = 24,
+  after: string | null = null,
+  source:
+    | "shopify-collection"
+    | "product-search" = "shopify-collection",
+): Promise<ShopifyCollectionListing | null> {
+  const safeHandle = handle.trim().toLowerCase();
+  if (
+    !/^[a-z0-9][a-z0-9-]{0,254}$/.test(safeHandle)
+  )
+    return null;
+
+  const requestedFirst = Number.isFinite(first)
+    ? Math.trunc(first)
+    : 24;
+  const limit = Math.max(
+    1,
+    Math.min(requestedFirst, 250),
+  );
+
+  // The browser carries this source flag into pagination. Without it, an alias
+  // page backed by product search could accidentally switch back to an empty
+  // Shopify collection connection on its second page.
+  if (source === "product-search") {
+    const fallback =
+      await searchProductsForCollectionSlug(
+        safeHandle,
+        limit,
+        after,
+      );
+    return {
+      collection: {
+        id: `search:${safeHandle}`,
+        handle: safeHandle,
+        title:
+          readableCollectionTitle(safeHandle),
+        description: `Explore Shopify products matching ${readableCollectionTitle(safeHandle)}.`,
+        image: null,
+        source: "product-search",
+      },
+      products: fallback.products,
+      pageInfo: fallback.pageInfo,
+    };
+  }
+
+  const matchedCollection =
+    await resolveShopifyCollection(safeHandle);
+
+  if (matchedCollection) {
+    const data = await shopifyFetch<{
+      collection: {
+        id: string;
+        handle: string;
+        title: string;
+        description: string;
+        image: ShopifyImage | null;
+        products: {
+          nodes: Array<
+            Omit<
+              ShopifyCollectionProduct,
+              "images"
+            > & {
+              images: { nodes: ShopifyImage[] };
+            }
+          >;
+          pageInfo: ShopifyCollectionPageInfo;
+        };
+      } | null;
+    }>(
+      SHOPIFY_COLLECTION_PRODUCTS_QUERY,
+      {
+        handle: matchedCollection.handle,
+        first: limit,
+        after,
+      },
+      true,
+    );
+
+    if (data.collection) {
+      const collectionProducts =
+        mapShopifyCollectionProducts(
+          data.collection.products.nodes,
+        );
+
+      if (
+        collectionProducts.length > 0 ||
+        data.collection.products.pageInfo
+          .hasNextPage ||
+        after
+      ) {
+        return {
+          collection: {
+            id: data.collection.id,
+            handle: data.collection.handle,
+            title: data.collection.title,
+            description:
+              data.collection.description,
+            image: data.collection.image,
+            source: "shopify-collection",
+          },
+          products: collectionProducts,
+          pageInfo:
+            data.collection.products.pageInfo,
+        };
+      }
+
+      // Keep the Shopify collection title, but do not leave the page blank just
+      // because its products have not been assigned to the collection.
+      const fallback =
+        await searchProductsForCollectionSlug(
+          safeHandle,
+          limit,
+          after,
+        );
+      return {
+        collection: {
+          id: data.collection.id,
+          handle: safeHandle,
+          title: data.collection.title,
+          description:
+            data.collection.description,
+          image: data.collection.image,
+          source: "product-search",
+        },
+        products: fallback.products,
+        pageInfo: fallback.pageInfo,
+      };
+    }
+  }
+
+  // No exact/published collection matched the slug. Still attempt to return
+  // products whose Shopify title, tags or product type match the URL term.
+  const fallback =
+    await searchProductsForCollectionSlug(
+      safeHandle,
+      limit,
+      after,
+    );
+  return {
+    collection: {
+      id: `search:${safeHandle}`,
+      handle: safeHandle,
+      title: readableCollectionTitle(safeHandle),
+      description: `Explore Shopify products matching ${readableCollectionTitle(safeHandle)}.`,
+      image: null,
+      source: "product-search",
+    },
+    products: fallback.products,
+    pageInfo: fallback.pageInfo,
+  };
+}
+
+// -----------------------------------------------------------------------------
+// SALE PRODUCTS
+// -----------------------------------------------------------------------------
+
+export type ShopifySaleProduct =
+  ShopifyProductCard & {
+    images: ShopifyImage[];
+    salePrice: ShopifyMoney;
+    compareAtPrice: ShopifyMoney;
+    discountPercentage: number;
+  };
+
+export type ShopifySaleListing = {
+  products: ShopifySaleProduct[];
+  pageInfo: ShopifyCollectionPageInfo;
+  scannedProducts: number;
+};
+
+const SHOPIFY_SALE_PRODUCTS_QUERY = /* GraphQL */ `
+  query ShopifySaleProducts(
+    $first: Int!
+    $after: String
+  ) {
+    products(
+      first: $first
+      after: $after
+      sortKey: UPDATED_AT
+      reverse: true
+    ) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      nodes {
+        id
+        handle
+        title
+        vendor
+        productType
+        availableForSale
+        featuredImage {
+          url
+          altText
+          width
+          height
+        }
+        images(first: 2) {
+          nodes {
+            url
+            altText
+            width
+            height
+          }
+        }
+        priceRange {
+          minVariantPrice {
+            amount
+            currencyCode
+          }
+        }
+        variants(first: 250) {
+          nodes {
+            price {
+              amount
+              currencyCode
+            }
+            compareAtPrice {
+              amount
+              currencyCode
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
+/**
+ * A product qualifies for the Sale page only when at least one real Shopify
+ * variant has compareAtPrice > price. This avoids the inaccurate comparison
+ * of unrelated product-level minimum price ranges.
+ *
+ * We scan up to four Shopify pages per request, stopping once enough sale
+ * products have been collected. Every discounted product in each scanned page
+ * is returned, so pagination never skips the remaining discounted products in
+ * a page.
+ */
+export async function getShopifySaleProducts(
+  first = 24,
+  after: string | null = null,
+): Promise<ShopifySaleListing> {
+  const requestedFirst = Number.isFinite(first)
+    ? Math.trunc(first)
+    : 24;
+  const target = Math.max(
+    1,
+    Math.min(requestedFirst, 100),
+  );
+  const MAX_SCAN_PAGES = 4;
+  const SHOPIFY_PAGE_SIZE = 250;
+
+  let cursor = after;
+  let hasNextPage = false;
+  let scannedProducts = 0;
+  let scanPages = 0;
+  const saleProducts: ShopifySaleProduct[] = [];
+
+  do {
+    const data = await shopifyFetch<{
+      products: {
+        nodes: Array<{
+          id: string;
+          handle: string;
+          title: string;
+          vendor: string;
+          productType: string;
+          availableForSale: boolean;
+          featuredImage: ShopifyImage | null;
+          images: { nodes: ShopifyImage[] };
+          priceRange: {
+            minVariantPrice: ShopifyMoney;
+          };
+          variants: {
+            nodes: Array<{
+              price: ShopifyMoney;
+              compareAtPrice: ShopifyMoney | null;
+            }>;
+          };
+        }>;
+        pageInfo: ShopifyCollectionPageInfo;
+      };
+    }>(
+      SHOPIFY_SALE_PRODUCTS_QUERY,
+      { first: SHOPIFY_PAGE_SIZE, after: cursor },
+      true,
+    );
+
+    for (const product of data.products.nodes) {
+      const discountedVariants =
+        product.variants.nodes
+          .filter((variant) => {
+            if (!variant.compareAtPrice)
+              return false;
+            const current = Number(
+              variant.price.amount,
+            );
+            const compareAt = Number(
+              variant.compareAtPrice.amount,
+            );
+            return (
+              Number.isFinite(current) &&
+              Number.isFinite(compareAt) &&
+              compareAt > current
+            );
+          })
+          .map((variant) => {
+            const current = Number(
+              variant.price.amount,
+            );
+            const compareAt = Number(
+              variant.compareAtPrice!.amount,
+            );
+            return {
+              price: variant.price,
+              compareAtPrice:
+                variant.compareAtPrice!,
+              discountPercentage: Math.round(
+                ((compareAt - current) /
+                  compareAt) *
+                  100,
+              ),
+            };
+          })
+          .sort(
+            (a, b) =>
+              b.discountPercentage -
+              a.discountPercentage,
+          );
+
+      if (!discountedVariants.length) continue;
+      const bestOffer = discountedVariants[0];
+      const productFields: ShopifyProductCard = {
+        id: product.id,
+        handle: product.handle,
+        title: product.title,
+        vendor: product.vendor,
+        productType: product.productType,
+        availableForSale:
+          product.availableForSale,
+        featuredImage: product.featuredImage,
+        priceRange: product.priceRange,
+      };
+
+      saleProducts.push({
+        ...productFields,
+        images: product.images.nodes,
+        salePrice: bestOffer.price,
+        compareAtPrice: bestOffer.compareAtPrice,
+        discountPercentage:
+          bestOffer.discountPercentage,
+      });
+    }
+
+    scannedProducts += data.products.nodes.length;
+    cursor = data.products.pageInfo.endCursor;
+    hasNextPage =
+      data.products.pageInfo.hasNextPage;
+    scanPages += 1;
+  } while (
+    hasNextPage &&
+    cursor &&
+    saleProducts.length < target &&
+    scanPages < MAX_SCAN_PAGES
+  );
+
+  return {
+    products: saleProducts,
+    pageInfo: {
+      hasNextPage,
+      endCursor: cursor,
+    },
+    scannedProducts,
+  };
+}
+
+/*
+  APPEND THIS FUNCTION to the very bottom of your existing lib/shopify.ts.
+
+  It reuses the existing ShopifyCollectionIndexPage type,
+  ShopifyCollectionSummary type, SHOPIFY_COLLECTION_INDEX_QUERY constant,
+  ShopifyCollectionPageInfo type and private shopifyFetch() helper from the
+  Collections + Sale update. Do not duplicate those existing declarations.
+*/
+export async function getShopifyCollectionIndex(
+  first = 250,
+  after: string | null = null,
+): Promise<{
+  collections: ShopifyCollectionSummary[];
+  pageInfo: ShopifyCollectionPageInfo;
+}> {
+  const requestedFirst = Number.isFinite(first)
+    ? Math.trunc(first)
+    : 250;
+
+  const limit = Math.max(
+    1,
+    Math.min(requestedFirst, 250),
+  );
+
+  const data =
+    await shopifyFetch<ShopifyCollectionIndexPage>(
+      SHOPIFY_COLLECTION_INDEX_QUERY,
+      { first: limit, after },
+      true,
+    );
+
+  return {
+    collections: data.collections.nodes.map(
+      (collection) => ({
+        ...collection,
+        source: "shopify-collection" as const,
+      }),
+    ),
+    pageInfo: data.collections.pageInfo,
+  };
+}
+
+/* ==========================================
+   SHOPIFY STORE POLICIES
+========================================== */
+
+export type ShopifyStorePolicy = {
+  id: string;
+  title: string;
+  handle: string;
+  url: string;
+  body: string;
+};
+
+export type ShopifyPolicies = {
+  privacyPolicy: ShopifyStorePolicy | null;
+  shippingPolicy: ShopifyStorePolicy | null;
+  refundPolicy: ShopifyStorePolicy | null;
+  termsOfService: ShopifyStorePolicy | null;
+};
+
+const SHOPIFY_POLICIES_QUERY = /* GraphQL */ `
+  query ShopifyStorePolicies {
+    shop {
+      privacyPolicy {
+        id
+        title
+        handle
+        url
+        body
+      }
+
+      shippingPolicy {
+        id
+        title
+        handle
+        url
+        body
+      }
+
+      refundPolicy {
+        id
+        title
+        handle
+        url
+        body
+      }
+
+      termsOfService {
+        id
+        title
+        handle
+        url
+        body
+      }
+    }
+  }
+`;
+
+export async function getShopifyPolicies(): Promise<ShopifyPolicies> {
+  const data = await shopifyFetch<{
+    shop: ShopifyPolicies;
+  }>(SHOPIFY_POLICIES_QUERY, {});
+
+  return data.shop;
+}
+
+/* ==========================================
+   SHOPIFY DYNAMIC SITEMAP
+   Automatically fetches ALL published products
+   and collections using Shopify pagination.
+========================================== */
+
+/* TYPES */
+
+export type ShopifySitemapEntry = {
+  handle: string;
+  updatedAt: string;
+};
+
+type ShopifySitemapPageInfo = {
+  hasNextPage: boolean;
+  endCursor: string | null;
+};
+
+type ShopifySitemapConnection = {
+  nodes: ShopifySitemapEntry[];
+  pageInfo: ShopifySitemapPageInfo;
+};
+
+type ShopifySitemapProductsResponse = {
+  products: ShopifySitemapConnection;
+};
+
+type ShopifySitemapCollectionsResponse = {
+  collections: ShopifySitemapConnection;
+};
+
+type ShopifySitemapVariables = {
+  first: number;
+  after: string | null;
+};
+
+/* GRAPHQL QUERIES */
+
+const SHOPIFY_SITEMAP_PRODUCTS_QUERY = /* GraphQL */ `
+  query ShopifySitemapProducts(
+    $first: Int!
+    $after: String
+  ) {
+    products(
+      first: $first
+      after: $after
+      sortKey: UPDATED_AT
+      reverse: true
+    ) {
+      nodes {
+        handle
+        updatedAt
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+`;
+
+const SHOPIFY_SITEMAP_COLLECTIONS_QUERY = /* GraphQL */ `
+  query ShopifySitemapCollections(
+    $first: Int!
+    $after: String
+  ) {
+    collections(
+      first: $first
+      after: $after
+      sortKey: UPDATED_AT
+      reverse: true
+    ) {
+      nodes {
+        handle
+        updatedAt
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+`;
+
+/**
+ * Fetch every published Shopify product.
+ * Shopify returns up to 250 products per request.
+ * Cursor pagination continues until there are no more pages.
+ */
+
+export async function getAllShopifySitemapProducts(): Promise<
+  ShopifySitemapEntry[]
+> {
+  "use cache";
+  cacheLife("hours");
+
+  const allProducts: ShopifySitemapEntry[] = [];
+
+  let after: string | null = null;
+  let hasNextPage = true;
+
+  while (hasNextPage) {
+    const variables: ShopifySitemapVariables = {
+      first: 250,
+      after,
+    };
+
+    const data =
+      await shopifyFetch<ShopifySitemapProductsResponse>(
+        SHOPIFY_SITEMAP_PRODUCTS_QUERY,
+        variables,
+      );
+
+    allProducts.push(...data.products.nodes);
+
+    const nextCursor: string | null =
+      data.products.pageInfo.endCursor;
+
+    hasNextPage =
+      data.products.pageInfo.hasNextPage;
+
+    if (
+      !hasNextPage ||
+      !nextCursor ||
+      nextCursor === after
+    ) {
+      break;
+    }
+
+    after = nextCursor;
+  }
+
+  return allProducts;
+}
+
+/**
+ * Fetch every published Shopify collection.
+ */
+
+export async function getAllShopifySitemapCollections(): Promise<
+  ShopifySitemapEntry[]
+> {
+  "use cache";
+  cacheLife("hours");
+
+  const allCollections: ShopifySitemapEntry[] =
+    [];
+
+  let after: string | null = null;
+  let hasNextPage = true;
+
+  while (hasNextPage) {
+    const variables: ShopifySitemapVariables = {
+      first: 250,
+      after,
+    };
+
+    const data =
+      await shopifyFetch<ShopifySitemapCollectionsResponse>(
+        SHOPIFY_SITEMAP_COLLECTIONS_QUERY,
+        variables,
+      );
+
+    allCollections.push(
+      ...data.collections.nodes,
+    );
+
+    const nextCursor: string | null =
+      data.collections.pageInfo.endCursor;
+
+    hasNextPage =
+      data.collections.pageInfo.hasNextPage;
+
+    if (
+      !hasNextPage ||
+      !nextCursor ||
+      nextCursor === after
+    ) {
+      break;
+    }
+
+    after = nextCursor;
+  }
+
+  return allCollections;
+}
+
+export type ShopifyCollectionSEO = {
+  id: string;
+  handle: string;
+  title: string;
+  description: string;
+  seo: ShopifySEO;
+  image: ShopifyImage | null;
+};
+
+export async function getCollectionSeoByHandle(
+  handle: string,
+): Promise<ShopifyCollectionSEO | null> {
+  const cleanHandle = handle.trim();
+
+  if (!cleanHandle) {
+    return null;
+  }
+
+  const data = await shopifyFetch<{
+    collection: ShopifyCollectionSEO | null;
+  }>(COLLECTION_SEO_BY_HANDLE_QUERY, {
+    handle: cleanHandle,
+  });
+
+  return data.collection;
+}
