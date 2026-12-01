@@ -96,9 +96,9 @@ export default function RootLayout({
             <Footer
               brandName="THE DRIPPED DISTRICT"
               instagramUrl="https://www.instagram.com/thedrippeddistrict1/"
-              facebookUrl="YOUR_FACEBOOK_URL"
-              youtubeUrl="YOUR_YOUTUBE_URL"
-              contactEmail="YOUR_EMAIL"
+              facebookUrl="https://www.snapchat.com/t/EG6zzIWB"
+              youtubeUrl="https://www.tiktok.com/@the.dripped.district?_r=1&_t=ZN-96nI2xoyLgs"
+              contactEmail="thedrippeddistrict@gmail.com"
               whatsappGroupUrl="https://chat.whatsapp.com/KI0hjMJz0IrGChM5Pu8Ow8"
             />
           </ShopifyCartProvider>

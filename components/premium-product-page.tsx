@@ -866,7 +866,7 @@ export default function PremiumProductPage({
           </div>
           {!isAvailable && (
             <a
-              href={`https://wa.me/92XXXXXXXXXX?text=${encodeURIComponent(
+              href={`https://wa.me/447908109637?text=${encodeURIComponent(
                 "Hi, I'm interested in this product. Although it is currently out of stock, I need it urgently. Could you please help me?",
               )}`}
               target="_blank"

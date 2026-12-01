@@ -5,6 +5,8 @@ import {
   Mail,
   Plus,
 } from "lucide-react";
+import { FaTiktok } from "react-icons/fa6";
+import { FaSnapchatGhost } from "react-icons/fa";
 
 import {
   FaInstagram,
@@ -159,7 +161,7 @@ export default function Footer({
           {
             label: "Facebook",
             href: facebookUrl,
-            icon: FaFacebookF,
+            icon: FaSnapchatGhost,
           },
         ]
       : []),
@@ -168,7 +170,7 @@ export default function Footer({
           {
             label: "YouTube",
             href: youtubeUrl,
-            icon: FaYoutube,
+            icon: FaTiktok,
           },
         ]
       : []),
