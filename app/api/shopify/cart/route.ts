@@ -55,16 +55,31 @@ function errorResponse(
       message,
     );
 
+  const insufficientStock =
+    /only \d+ of this item are currently available|your bag already contains .* of this item|not enough stock|insufficient stock|exceeds.*available stock/i.test(
+      message,
+    );
+
+  const status = expired
+    ? 404
+    : insufficientStock
+      ? 409
+      : 502;
+
   return NextResponse.json(
     {
       error: message,
       code: expired
         ? "CART_NOT_FOUND"
-        : "CART_ERROR",
+        : insufficientStock
+          ? "INSUFFICIENT_STOCK"
+          : "CART_ERROR",
     },
     {
-      status: expired ? 404 : 502,
-      headers: { "Cache-Control": "no-store" },
+      status,
+      headers: {
+        "Cache-Control": "no-store",
+      },
     },
   );
 }

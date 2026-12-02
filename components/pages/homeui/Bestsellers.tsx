@@ -554,7 +554,7 @@ export default function Bestsellers() {
                     )}
 
                     {!product.availableForSale && (
-                      <span className="pointer-events-none absolute right-0 top-0 z-10 bg-white/95 px-2.5 py-1.5 text-[8px] font-semibold uppercase tracking-[0.13em] text-black">
+                      <span className="pointer-events-none absolute right-0 top-0 z-10 bg-[#f0efef] px-2.5 py-1.5 text-[8px] font-semibold uppercase tracking-[0.13em] text-black">
                         Sold out
                       </span>
                     )}
@@ -693,7 +693,7 @@ export default function Bestsellers() {
 
         {/* VIEW ALL */}
         <div className="mt-12 flex justify-center">
-          <Link
+          {/* <Link
             href="/collections/best-sellers"
             className="group inline-flex min-w-[190px] items-center justify-center gap-5 border border-black px-8 py-3.5 text-[10px] font-semibold uppercase tracking-[0.17em] transition-all duration-300 hover:bg-black hover:text-white"
           >
@@ -701,7 +701,7 @@ export default function Bestsellers() {
             <span className="transition-transform duration-300 group-hover:translate-x-1">
               →
             </span>
-          </Link>
+          </Link> */}
         </div>
       </div>
 

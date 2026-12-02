@@ -31,6 +31,7 @@ export type ShopifyVariant = {
   sku: string | null;
   image: ShopifyImage | null;
   availableForSale: boolean;
+  quantityAvailable?: number | null;
   price: ShopifyMoney;
   compareAtPrice: ShopifyMoney | null;
   selectedOptions: ShopifySelectedOption[];
@@ -196,6 +197,11 @@ const PRODUCT_BY_HANDLE_QUERY = /* GraphQL */ `
             height
           }
           availableForSale
+          quantityAvailable
+          price {
+            amount
+            currencyCode
+          }
           price {
             amount
             currencyCode
@@ -735,6 +741,22 @@ export async function addLineToShopifyCart(
   cartId?: string | null,
   buyerIp?: string,
 ): Promise<ShopifyCartDetails> {
+  // Fetch current inventory without using cached data.
+  const inventory =
+    await getShopifyVariantStock(variantId);
+
+  // Read existing cart so previously added quantity
+  // of the same variant is included in stock validation.
+  const existingCart = cartId
+    ? await getShopifyCart(cartId)
+    : null;
+
+  assertVariantStock(
+    inventory,
+    existingCart,
+    quantity,
+  );
+
   // First addition: create Shopify cart.
   if (!cartId) {
     const createdCart = await createShopifyCart(
@@ -797,7 +819,7 @@ export async function addLineToShopifyCart(
     );
   }
 
-  // Return the complete updated cart.
+  // Always return complete cart.
   return fetchUpdatedCart(result.cart.id);
 }
 
@@ -827,6 +849,91 @@ export async function getShopifyCart(
   };
 }
 
+const SHOPIFY_VARIANT_STOCK_QUERY = /* GraphQL */ `
+  query ShopifyVariantStock($id: ID!) {
+    node(id: $id) {
+      ... on ProductVariant {
+        id
+        availableForSale
+        quantityAvailable
+      }
+    }
+  }
+`;
+
+type ShopifyVariantStock = {
+  id: string;
+  availableForSale: boolean;
+  quantityAvailable: number | null;
+};
+
+async function getShopifyVariantStock(
+  variantId: string,
+): Promise<ShopifyVariantStock> {
+  const data = await shopifyFetch<{
+    node: ShopifyVariantStock | null;
+  }>(
+    SHOPIFY_VARIANT_STOCK_QUERY,
+    { id: variantId },
+    true,
+  );
+
+  if (!data.node || data.node.id !== variantId) {
+    throw new Error(
+      "Could not verify this product's stock.",
+    );
+  }
+
+  return data.node;
+}
+
+function assertVariantStock(
+  variant: ShopifyVariantStock,
+  cart: ShopifyCartDetails | null,
+  requestedQuantity: number,
+  replacingLineId?: string,
+): void {
+  if (!variant.availableForSale) {
+    throw new Error(
+      "This product option is currently unavailable.",
+    );
+  }
+
+  // If Shopify does not return a finite stock quantity,
+  // let Shopify's cart mutation perform the final validation.
+  if (variant.quantityAvailable == null) {
+    return;
+  }
+
+  const alreadyInCart = (cart?.lines ?? [])
+    .filter(
+      (line) =>
+        line.merchandise.id === variant.id &&
+        line.id !== replacingLineId,
+    )
+    .reduce(
+      (total, line) => total + line.quantity,
+      0,
+    );
+
+  const availableToAdd = Math.max(
+    0,
+    variant.quantityAvailable - alreadyInCart,
+  );
+
+  if (requestedQuantity > availableToAdd) {
+    if (alreadyInCart > 0) {
+      throw new Error(
+        `Your bag already contains ${alreadyInCart} of this item. Only ${variant.quantityAvailable} are available in total, so you can add ${availableToAdd} more.`,
+      );
+    }
+
+    throw new Error(
+      `Only ${variant.quantityAvailable} of this item are currently available.`,
+    );
+  }
+}
+
 // Internal helper: always return the complete updated cart.
 async function fetchUpdatedCart(
   cartId: string,
@@ -854,6 +961,40 @@ export async function updateShopifyCartLine(
   ) {
     throw new Error("Invalid cart quantity.");
   }
+
+  // Load the existing cart and locate the line.
+  const currentCart =
+    await getShopifyCart(cartId);
+
+  if (!currentCart) {
+    throw new Error(
+      "Your cart has expired. Please add the item again.",
+    );
+  }
+
+  const currentLine = currentCart.lines.find(
+    (line) => line.id === lineId,
+  );
+
+  if (!currentLine) {
+    throw new Error(
+      "This cart item could not be found.",
+    );
+  }
+
+  // Get latest stock for the selected variant.
+  const inventory = await getShopifyVariantStock(
+    currentLine.merchandise.id,
+  );
+
+  // Exclude the line being edited, then validate
+  // its new quantity against all other matching lines.
+  assertVariantStock(
+    inventory,
+    currentCart,
+    quantity,
+    lineId,
+  );
 
   const data = await shopifyFetch<{
     cartLinesUpdate: {

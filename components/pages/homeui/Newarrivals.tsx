@@ -598,7 +598,7 @@ export default function Newarrivals() {
                     )}
 
                     {!product.availableForSale && (
-                      <span className="absolute right-0 top-0 z-10 bg-white/95 px-2.5 py-1.5 text-[8px] font-semibold uppercase tracking-[0.13em] text-black">
+                      <span className="absolute right-0 top-0 z-10 bg-[#f0efef] px-2.5 py-1.5 text-[8px] font-semibold uppercase tracking-[0.13em] text-black">
                         Sold out
                       </span>
                     )}

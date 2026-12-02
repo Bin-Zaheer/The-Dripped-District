@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -15,6 +15,7 @@ import {
   Truck,
   X,
 } from "lucide-react";
+
 import type {
   ShopifyProduct,
   ShopifyProductCard,
@@ -122,6 +123,8 @@ export default function PremiumProductPage({
 
   const [activeImage, setActiveImage] =
     useState(0);
+  const mobileGalleryRef =
+    useRef<HTMLDivElement | null>(null);
   const [selectedOptions, setSelectedOptions] =
     useState<Record<string, string>>(() =>
       optionsFromVariant(firstAvailableVariant),
@@ -169,6 +172,12 @@ export default function PremiumProductPage({
   const isAvailable = Boolean(
     selectedVariant?.availableForSale,
   );
+  const availableStock =
+    selectedVariant?.quantityAvailable;
+
+  const exceedsAvailableStock =
+    typeof availableStock === "number" &&
+    quantity > availableStock;
   const currentImage =
     gallery[activeImage] ?? null;
 
@@ -190,6 +199,19 @@ export default function PremiumProductPage({
         : (current - 1 + gallery.length) %
           gallery.length,
     );
+  };
+
+  const goToMobileImage = (index: number) => {
+    setActiveImage(index);
+
+    const slider = mobileGalleryRef.current;
+
+    if (!slider || !slider.clientWidth) return;
+
+    slider.scrollTo({
+      left: index * slider.clientWidth,
+      behavior: "smooth",
+    });
   };
 
   const optionValueAvailable = (
@@ -275,7 +297,7 @@ export default function PremiumProductPage({
           anyAvailableMatch.image?.url,
       );
       if (imageIndex >= 0)
-        setActiveImage(imageIndex);
+        goToMobileImage(imageIndex);
     }
   };
 
@@ -334,6 +356,17 @@ export default function PremiumProductPage({
     if (!selectedVariant.availableForSale) {
       setCartError(
         "This product option is currently unavailable.",
+      );
+      return;
+    }
+
+    if (
+      typeof selectedVariant.quantityAvailable ===
+        "number" &&
+      quantity > selectedVariant.quantityAvailable
+    ) {
+      setCartError(
+        `Only ${selectedVariant.quantityAvailable} items are currently available. Please reduce your quantity.`,
       );
       return;
     }
@@ -440,7 +473,106 @@ export default function PremiumProductPage({
             </span>
           </div> */}
 
-          <div className="grid grid-cols-1 gap-2">
+          {/* Mobile Swipeable Product Gallery */}
+          <div className="lg:hidden">
+            {gallery.length > 0 ? (
+              <div
+                ref={mobileGalleryRef}
+                onScroll={(event) => {
+                  const slider =
+                    event.currentTarget;
+
+                  if (!slider.clientWidth) return;
+
+                  const nextIndex = Math.round(
+                    slider.scrollLeft /
+                      slider.clientWidth,
+                  );
+
+                  setActiveImage((current) =>
+                    current === nextIndex
+                      ? current
+                      : nextIndex,
+                  );
+                }}
+                className="flex w-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              >
+                {gallery.map((image, index) => (
+                  <div
+                    key={`${image.url}-${index}`}
+                    className="w-full shrink-0 snap-start"
+                  >
+                    <div className="group relative aspect-[4/4.55] w-full overflow-hidden border border-black/10 bg-white sm:aspect-[4/4.25]">
+                      <span className="absolute left-4 top-4 z-10 text-[8px] font-bold uppercase tracking-[0.2em] text-black/50 sm:left-6 sm:top-6">
+                        {String(
+                          index + 1,
+                        ).padStart(2, "0")}{" "}
+                        /{" "}
+                        {index === 0
+                          ? "Featured view"
+                          : "View"}
+                      </span>
+
+                      <img
+                        src={image.url}
+                        alt={
+                          image.altText ||
+                          `${product.title} view ${index + 1}`
+                        }
+                        loading={
+                          index === 0
+                            ? "eager"
+                            : "lazy"
+                        }
+                        fetchPriority={
+                          index === 0
+                            ? "high"
+                            : undefined
+                        }
+                        className="h-full w-full object-contain p-5 transition-transform duration-700 ease-out group-hover:scale-[1.025] sm:p-9"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="flex aspect-[4/4.55] items-center justify-center border border-black/10 text-[9px] font-bold uppercase tracking-[0.2em] text-black/35">
+                Product image unavailable
+              </div>
+            )}
+
+            {/* Slider Dots */}
+            {gallery.length > 1 && (
+              <div
+                role="group"
+                aria-label="Choose product image"
+                className="mt-5 flex items-center justify-center gap-2"
+              >
+                {gallery.map((image, index) => (
+                  <button
+                    key={`${image.url}-dot-${index}`}
+                    type="button"
+                    onClick={() =>
+                      goToMobileImage(index)
+                    }
+                    aria-label={`Go to product image ${index + 1}`}
+                    aria-current={
+                      activeImage === index
+                        ? "true"
+                        : undefined
+                    }
+                    className={`h-2 w-2 rounded-full transition-all duration-300 ${
+                      activeImage === index
+                        ? "scale-125 bg-black"
+                        : "bg-black/25 hover:bg-black/50"
+                    }`}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="hidden lg:grid lg:grid-cols-1 lg:gap-2">  
             <button
               type="button"
               onClick={() => changeImage("next")}
@@ -848,7 +980,11 @@ export default function PremiumProductPage({
             <button
               type="button"
               onClick={addToBag}
-              disabled={adding || !isAvailable}
+              disabled={
+                adding ||
+                !isAvailable ||
+                exceedsAvailableStock
+              }
               className="group flex h-[54px] flex-1 items-center justify-between bg-black px-5 text-left text-white transition-colors hover:bg-white hover:text-black hover:outline hover:outline-1 hover:outline-black disabled:cursor-not-allowed disabled:bg-black/35 disabled:text-white sm:px-6"
             >
               <span className="text-[9px] font-black uppercase tracking-[0.18em]">
@@ -864,6 +1000,21 @@ export default function PremiumProductPage({
               </span>
             </button>
           </div>
+          {exceedsAvailableStock &&
+            typeof availableStock ===
+              "number" && (
+              <p
+                role="alert"
+                className="mt-3 border border-red-200 bg-red-50 px-3 py-3 text-[10px] font-semibold text-red-700"
+              >
+                Only {availableStock}{" "}
+                {availableStock === 1
+                  ? "item"
+                  : "items"}{" "}
+                currently available. Please reduce
+                your quantity.
+              </p>
+            )}
           {!isAvailable && (
             <a
               href={`https://wa.me/447908109637?text=${encodeURIComponent(

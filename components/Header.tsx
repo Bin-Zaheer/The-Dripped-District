@@ -215,7 +215,7 @@ const navItems: NavItem[] = [
   // { label: "ACTIVEWEAR", href: "/activewear" },
   {
     label: "FOOTWEAR",
-    href: "collections/footwear",
+    href: "/collections/footwear",
     // megaMenu: {
     //   columns: [
     //     {

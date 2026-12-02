@@ -6,7 +6,11 @@ const Hero = () => {
     <div className="relative w-full h-[700px] lg:h-[600px] overflow-hidden">
       <picture className="absolute inset-0 block h-full w-full">
         <source
-          media="(max-width: 960px)"
+          media="(max-width: 629px)"
+          srcSet="/mobile.webp"
+        />
+        <source
+          media="(max-width: 1020px)"
           srcSet="/hero-mobile.webp"
         />
 

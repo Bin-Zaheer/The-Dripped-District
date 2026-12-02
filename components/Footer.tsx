@@ -437,7 +437,13 @@ export default function Footer({
 
           <div className="flex flex-wrap items-center gap-6">
             <span className="text-[8px] font-bold uppercase tracking-[0.15em] text-white/35">
-              DESIGNED BY BIN-ZAHEER.
+              DESIGNED BY{" "}
+              <Link
+                href="https://bin-zaheer.vercel.app"
+                className="group inline-flex items-center gap-2 text-[8px] font-black uppercase tracking-[0.16em] transition-colors hover:text-[#e8e8e8]"
+              >
+                BIN-ZAHEER.
+              </Link>
             </span>
 
             <Link
