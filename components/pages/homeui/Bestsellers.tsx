@@ -503,7 +503,7 @@ export default function Bestsellers() {
                   className="group min-w-0"
                 >
                   {/* PRODUCT IMAGE */}
-                  <div className="relative aspect-[3/4] w-full overflow-hidden ">
+                  <div className="relative aspect-[3/4] w-full overflow-hidden border border-black/10">
                     <Link
                       href={productHref}
                       className="absolute inset-0 block"
@@ -519,7 +519,7 @@ export default function Bestsellers() {
                           loading="lazy"
                           decoding="async"
                           draggable={false}
-                          className={`absolute inset-0 h-full w-full object-contain mix-blend-multiply transition-all duration-500 ease-out ${
+                          className={`absolute inset-0 h-full w-full object-cover mix-blend-multiply transition-all duration-500 ease-out ${
                             secondaryImage
                               ? "group-hover:scale-[1.035] group-hover:opacity-0"
                               : "group-hover:scale-[1.035]"
@@ -541,7 +541,7 @@ export default function Bestsellers() {
                           loading="lazy"
                           decoding="async"
                           draggable={false}
-                          className="absolute inset-0 h-full w-full scale-[1.025] object-contain opacity-0 mix-blend-multiply transition-all duration-500 ease-out group-hover:scale-100 group-hover:opacity-100"
+                          className="absolute inset-0 h-full w-full scale-[1.025] object-cover opacity-0 mix-blend-multiply transition-all duration-500 ease-out group-hover:scale-100 group-hover:opacity-100"
                         />
                       )}
                     </Link>

@@ -2,7 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, LoaderCircle } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  LoaderCircle,
+} from "lucide-react";
 import type {
   ShopifyCollectionPageInfo,
   ShopifyCollectionProduct,
@@ -24,9 +28,13 @@ type CollectionApiResponse = {
 
 const PAGE_SIZE = 24;
 
-function formatMoney(value: { amount: string; currencyCode: string }) {
+function formatMoney(value: {
+  amount: string;
+  currencyCode: string;
+}) {
   const amount = Number(value.amount);
-  if (!Number.isFinite(amount)) return `${value.amount} ${value.currencyCode}`;
+  if (!Number.isFinite(amount))
+    return `${value.amount} ${value.currencyCode}`;
 
   try {
     return new Intl.NumberFormat("en-GB", {
@@ -39,23 +47,39 @@ function formatMoney(value: { amount: string; currencyCode: string }) {
   }
 }
 
-function productImages(product: ShopifyCollectionProduct) {
+function productImages(
+  product: ShopifyCollectionProduct,
+) {
   const source = [
-    ...(product.featuredImage ? [product.featuredImage] : []),
+    ...(product.featuredImage
+      ? [product.featuredImage]
+      : []),
     ...(product.images ?? []),
   ];
   const seen = new Set<string>();
   return source.filter((image) => {
-    if (!image?.url || seen.has(image.url)) return false;
+    if (!image?.url || seen.has(image.url))
+      return false;
     seen.add(image.url);
     return true;
   });
 }
 
-function isOnSale(product: ShopifyCollectionProduct) {
-  const current = Number(product.priceRange.minVariantPrice.amount);
-  const compareAt = Number(product.compareAtPriceRange?.minVariantPrice?.amount);
-  return Number.isFinite(current) && Number.isFinite(compareAt) && compareAt > current;
+function isOnSale(
+  product: ShopifyCollectionProduct,
+) {
+  const current = Number(
+    product.priceRange.minVariantPrice.amount,
+  );
+  const compareAt = Number(
+    product.compareAtPriceRange?.minVariantPrice
+      ?.amount,
+  );
+  return (
+    Number.isFinite(current) &&
+    Number.isFinite(compareAt) &&
+    compareAt > current
+  );
 }
 
 export default function CollectionClient({
@@ -63,21 +87,36 @@ export default function CollectionClient({
   initialProducts,
   initialPageInfo,
 }: CollectionClientProps) {
-  const [products, setProducts] = useState(initialProducts);
-  const [pageInfo, setPageInfo] = useState(initialPageInfo);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  const [products, setProducts] = useState(
+    initialProducts,
+  );
+  const [pageInfo, setPageInfo] = useState(
+    initialPageInfo,
+  );
+  const [isLoadingMore, setIsLoadingMore] =
+    useState(false);
+  const [loadMoreError, setLoadMoreError] =
+    useState<string | null>(null);
 
   const loadMore = async () => {
-    if (!pageInfo.hasNextPage || !pageInfo.endCursor || isLoadingMore) return;
+    if (
+      !pageInfo.hasNextPage ||
+      !pageInfo.endCursor ||
+      isLoadingMore
+    )
+      return;
 
     setIsLoadingMore(true);
     setLoadMoreError(null);
 
     try {
-      const params = new URLSearchParams({ first: String(PAGE_SIZE) });
+      const params = new URLSearchParams({
+        first: String(PAGE_SIZE),
+      });
       params.set("after", pageInfo.endCursor);
-      if (collection.source === "product-search") {
+      if (
+        collection.source === "product-search"
+      ) {
         params.set("source", "product-search");
       }
 
@@ -85,21 +124,38 @@ export default function CollectionClient({
         `/api/shopify/collections/${encodeURIComponent(collection.handle)}?${params.toString()}`,
         { method: "GET", cache: "no-store" },
       );
-      const payload = (await response.json().catch(() => null)) as CollectionApiResponse | null;
+      const payload = (await response
+        .json()
+        .catch(
+          () => null,
+        )) as CollectionApiResponse | null;
 
       if (!response.ok) {
-        throw new Error(payload?.error || "More products could not be loaded.");
+        throw new Error(
+          payload?.error ||
+            "More products could not be loaded.",
+        );
       }
 
-      if (!payload || !Array.isArray(payload.products) || !payload.pageInfo) {
-        throw new Error("Shopify returned an incomplete collection response.");
+      if (
+        !payload ||
+        !Array.isArray(payload.products) ||
+        !payload.pageInfo
+      ) {
+        throw new Error(
+          "Shopify returned an incomplete collection response.",
+        );
       }
 
       setProducts((current) => {
-        const existingIds = new Set(current.map((product) => product.id));
-        const nextProducts = payload.products!.filter(
-          (product) => !existingIds.has(product.id),
+        const existingIds = new Set(
+          current.map((product) => product.id),
         );
+        const nextProducts =
+          payload.products!.filter(
+            (product) =>
+              !existingIds.has(product.id),
+          );
         return [...current, ...nextProducts];
       });
       setPageInfo(payload.pageInfo);
@@ -123,11 +179,18 @@ export default function CollectionClient({
             aria-label="Breadcrumb"
             className="flex flex-wrap items-center gap-2 text-[8px] font-bold uppercase tracking-[0.18em] text-white/45"
           >
-            <Link href="/" className="transition-colors hover:text-white">Home</Link>
+            <Link
+              href="/"
+              className="transition-colors hover:text-white"
+            >
+              Home
+            </Link>
             <span aria-hidden="true">/</span>
             <span>Collections</span>
             <span aria-hidden="true">/</span>
-            <span className="text-white">{collection.title}</span>
+            <span className="text-white">
+              {collection.title}
+            </span>
           </nav>
 
           <div className="mt-9 grid items-end gap-8 md:mt-14 md:grid-cols-[minmax(0,1fr)_minmax(220px,360px)] md:gap-12">
@@ -137,7 +200,9 @@ export default function CollectionClient({
               </p>
               <h1 className="mt-4 break-words text-[clamp(42px,8vw,100px)] font-black uppercase leading-[0.84] tracking-[-0.085em]">
                 {collection.title}
-                <span className="text-white/35">.</span>
+                <span className="text-white/35">
+                  .
+                </span>
               </h1>
               {collection.description ? (
                 <p className="mt-6 max-w-[650px] whitespace-pre-line text-[12px] leading-6 text-white/65 sm:text-[13px]">
@@ -154,7 +219,10 @@ export default function CollectionClient({
               <div className="relative hidden aspect-[5/4] overflow-hidden border border-white/15 bg-white/5 md:block">
                 <img
                   src={collection.image.url}
-                  alt={collection.image.altText || collection.title}
+                  alt={
+                    collection.image.altText ||
+                    collection.title
+                  }
                   className="h-full w-full object-cover grayscale"
                 />
                 <span className="absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full bg-white text-black">
@@ -165,8 +233,16 @@ export default function CollectionClient({
           </div>
 
           <div className="mt-10 flex items-center justify-between border-t border-white/20 pt-4 text-[8px] font-bold uppercase tracking-[0.2em] text-white/45 sm:mt-12">
-            <span>Curated by The Dripped District</span>
-            <span>{products.length}{pageInfo.hasNextPage ? "+" : ""} products loaded</span>
+            <span>
+              Curated by The Dripped District
+            </span>
+            <span>
+              {products.length}
+              {pageInfo.hasNextPage
+                ? "+"
+                : ""}{" "}
+              products loaded
+            </span>
           </div>
         </div>
       </section>
@@ -183,33 +259,44 @@ export default function CollectionClient({
             </h2>
           </div>
           <p className="text-right text-[8px] font-bold uppercase tracking-[0.15em] text-black/45">
-            {products.length}{pageInfo.hasNextPage ? "+" : ""} items
+            {products.length}
+            {pageInfo.hasNextPage ? "+" : ""}{" "}
+            items
           </p>
         </div>
 
         {products.length > 0 ? (
           <div className="grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-5 sm:gap-y-10 lg:grid-cols-4 lg:gap-x-6 xl:grid-cols-5">
             {products.map((product) => {
-              const images = productImages(product);
-              const primaryImage = images[0] ?? null;
-              const secondaryImage = images[1] ?? null;
+              const images =
+                productImages(product);
+              const primaryImage =
+                images[0] ?? null;
+              const secondaryImage =
+                images[1] ?? null;
               const onSale = isOnSale(product);
 
               return (
-                <article key={product.id} className="group min-w-0">
+                <article
+                  key={product.id}
+                  className="group min-w-0"
+                >
                   <Link
                     href={`/products/${product.handle}`}
                     className="block"
                     aria-label={`View ${product.title}`}
                   >
-                    <div className="relative aspect-[4/5] overflow-hidden border border-black/10 bg-[#f5f5f5]">
+                    <div className="relative aspect-[4/5] overflow-hidden border border-black/10 ">
                       {primaryImage ? (
                         <>
                           <img
                             src={primaryImage.url}
-                            alt={primaryImage.altText || product.title}
+                            alt={
+                              primaryImage.altText ||
+                              product.title
+                            }
                             loading="lazy"
-                            className={`absolute inset-0 h-full w-full object-contain p-3 transition-all duration-500 sm:p-5 ${
+                            className={`absolute inset-0 h-full w-full object-cover  transition-all duration-500  ${
                               secondaryImage
                                 ? "group-hover:scale-[1.035] group-hover:opacity-0"
                                 : "group-hover:scale-[1.035]"
@@ -217,10 +304,15 @@ export default function CollectionClient({
                           />
                           {secondaryImage ? (
                             <img
-                              src={secondaryImage.url}
-                              alt={secondaryImage.altText || `${product.title} alternate view`}
+                              src={
+                                secondaryImage.url
+                              }
+                              alt={
+                                secondaryImage.altText ||
+                                `${product.title} alternate view`
+                              }
                               loading="lazy"
-                              className="absolute inset-0 h-full w-full object-contain p-3 opacity-0 transition-all duration-500 group-hover:scale-[1.035] group-hover:opacity-100 sm:p-5"
+                              className="absolute inset-0 h-full w-full object-cover opacity-0 transition-all duration-500 group-hover:scale-[1.035] group-hover:opacity-100"
                             />
                           ) : null}
                         </>
@@ -247,7 +339,8 @@ export default function CollectionClient({
 
                     <div className="pt-3">
                       <p className="mb-1 text-[8px] font-black uppercase tracking-[0.15em] text-black/45">
-                        {product.vendor || "THE DRIPPED DISTRICT"}
+                        {product.vendor ||
+                          "THE DRIPPED DISTRICT"}
                       </p>
                       <h3 className="line-clamp-2 min-h-[36px] text-[10px] font-bold uppercase leading-[1.55] tracking-[-0.015em] transition-opacity group-hover:opacity-55 sm:text-[11px]">
                         {product.title}
@@ -255,11 +348,18 @@ export default function CollectionClient({
                       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-black/10 pt-2.5">
                         {onSale ? (
                           <span className="text-[10px] font-medium text-black/40 line-through">
-                            {formatMoney(product.compareAtPriceRange.minVariantPrice)}
+                            {formatMoney(
+                              product
+                                .compareAtPriceRange
+                                .minVariantPrice,
+                            )}
                           </span>
                         ) : null}
                         <span className="text-[12px] font-black tabular-nums">
-                          {formatMoney(product.priceRange.minVariantPrice)}
+                          {formatMoney(
+                            product.priceRange
+                              .minVariantPrice,
+                          )}
                         </span>
                       </div>
                     </div>
@@ -277,13 +377,17 @@ export default function CollectionClient({
               No products found
             </h3>
             <p className="mt-2 text-xs leading-6 text-black/55">
-              This Shopify collection does not currently contain any products.
+              This Shopify collection does not
+              currently contain any products.
             </p>
           </div>
         )}
 
         {loadMoreError ? (
-          <div className="mt-7 border border-black/15 px-4 py-3 text-center text-[10px] font-medium text-black/65" role="alert">
+          <div
+            className="mt-7 border border-black/15 px-4 py-3 text-center text-[10px] font-medium text-black/65"
+            role="alert"
+          >
             {loadMoreError}
           </div>
         ) : null}
@@ -298,13 +402,19 @@ export default function CollectionClient({
             >
               {isLoadingMore ? (
                 <>
-                  <LoaderCircle size={14} className="animate-spin" />
+                  <LoaderCircle
+                    size={14}
+                    className="animate-spin"
+                  />
                   Loading products
                 </>
               ) : (
                 <>
                   Load more
-                  <ArrowRight size={14} className="transition-transform group-hover:translate-x-1" />
+                  <ArrowRight
+                    size={14}
+                    className="transition-transform group-hover:translate-x-1"
+                  />
                 </>
               )}
             </button>

@@ -267,7 +267,7 @@ export default function SaleClient({
                               product.title
                             }
                             loading="lazy"
-                            className={`absolute inset-0 h-full w-full object-contain p-3 transition-all duration-500 sm:p-5 ${secondaryImage ? "group-hover:scale-[1.035] group-hover:opacity-0" : "group-hover:scale-[1.035]"}`}
+                            className={`absolute inset-0 h-full w-full object-cover transition-all duration-500  ${secondaryImage ? "group-hover:scale-[1.035] group-hover:opacity-0" : "group-hover:scale-[1.035]"}`}
                           />
                           {secondaryImage ? (
                             <img
@@ -279,7 +279,7 @@ export default function SaleClient({
                                 `${product.title} alternate view`
                               }
                               loading="lazy"
-                              className="absolute inset-0 h-full w-full object-contain p-3 opacity-0 transition-all duration-500 group-hover:scale-[1.035] group-hover:opacity-100 sm:p-5"
+                              className="absolute inset-0 h-full w-full object-cover  opacity-0 transition-all duration-500 group-hover:scale-[1.035] group-hover:opacity-100 "
                             />
                           ) : null}
                         </>

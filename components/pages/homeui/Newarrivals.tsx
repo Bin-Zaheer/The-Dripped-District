@@ -551,7 +551,7 @@ export default function Newarrivals() {
                   className="group min-w-0"
                 >
                   {/* PRODUCT IMAGE */}
-                  <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#f4f3f0]">
+                  <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#f4f3f0] border border-black/10">
                     <Link
                       href={productHref}
                       className="absolute inset-0 block"
