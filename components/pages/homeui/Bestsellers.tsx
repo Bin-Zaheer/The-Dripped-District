@@ -503,7 +503,7 @@ export default function Bestsellers() {
                   className="group min-w-0"
                 >
                   {/* PRODUCT IMAGE */}
-                  <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#f6f5f2]">
+                  <div className="relative aspect-[3/4] w-full overflow-hidden ">
                     <Link
                       href={productHref}
                       className="absolute inset-0 block"
