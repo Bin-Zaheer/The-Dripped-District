@@ -14,7 +14,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   Heart,
-  MessageCircle,
   Minus,
   PackageCheck,
   Plus,
@@ -23,6 +22,8 @@ import {
   Truck,
   X,
 } from "lucide-react";
+
+import { FaWhatsapp } from "react-icons/fa";
 
 import type {
   ShopifyProduct,
@@ -999,7 +1000,7 @@ export default function PremiumProductPage({
             </h1>
             {product.description && (
               <p className="mt-4 line-clamp-4 max-w-xl text-[11px] leading-6 text-black/55">
-                {product.description}
+                Condition • New
               </p>
             )}
           </div>
@@ -1299,6 +1300,21 @@ export default function PremiumProductPage({
             </p>
           )}
 
+          {!isAvailable && (
+            <a
+              href={`https://wa.me/447908109637?text=${encodeURIComponent(
+                whatsappMessage,
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 flex h-[50px] w-full items-center justify-center gap-2 border border-[#171717] bg-[#171717] text-[9px]  font-black uppercase tracking-[0.15em] text-[#02dc4e] transition-all duration-300 hover:bg-[#25D366] hover:text-white"
+            >
+              <FaWhatsapp size={30} />
+              Need It Urgently? Contact Us on
+              WhatsApp
+            </a>
+          )}
+
           {/* Quantity and add to bag */}
           <div className="mt-6 flex gap-2">
             <div className="flex h-[54px] w-[112px] shrink-0 items-center justify-between border border-black px-3">
@@ -1330,6 +1346,7 @@ export default function PremiumProductPage({
                 <Plus size={13} />
               </button>
             </div>
+
             <button
               type="button"
               onClick={addToBag}
@@ -1368,20 +1385,7 @@ export default function PremiumProductPage({
                 your quantity.
               </p>
             )}
-          {!isAvailable && (
-            <a
-              href={`https://wa.me/447908109637?text=${encodeURIComponent(
-                whatsappMessage,
-              )}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-3 flex h-[50px] w-full items-center justify-center gap-2 border border-[#25D366] bg-white text-[9px] font-black uppercase tracking-[0.15em] text-[#128C4B] transition-all duration-300 hover:bg-[#25D366] hover:text-white"
-            >
-              <MessageCircle size={16} />
-              Need It Urgently? Contact Us on
-              WhatsApp
-            </a>
-          )}
+
           {cartError && (
             <p
               role="alert"
