@@ -436,7 +436,7 @@ export default function Footer({
           </p>
 
           <div className="flex flex-wrap items-center gap-6">
-            <span className="text-[8px] font-bold uppercase tracking-[0.15em] text-white/35">
+            {/* <span className="text-[8px] font-bold uppercase tracking-[0.15em] text-white/35">
               DESIGNED BY{" "}
               <Link
                 href="https://bin-zaheer.vercel.app"
@@ -444,7 +444,7 @@ export default function Footer({
               >
                 BIN-ZAHEER.
               </Link>
-            </span>
+            </span> */}
 
             <Link
               href="/"

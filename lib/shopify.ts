@@ -202,10 +202,7 @@ const PRODUCT_BY_HANDLE_QUERY = /* GraphQL */ `
             amount
             currencyCode
           }
-          price {
-            amount
-            currencyCode
-          }
+
           compareAtPrice {
             amount
             currencyCode
@@ -1885,6 +1882,34 @@ export async function getShopifyCollectionByHandle(
     1,
     Math.min(requestedFirst, 250),
   );
+
+  // Special handling for /collections/all.
+  // Fetch the complete published Shopify product catalogue
+  // instead of searching products for the word "all".
+
+  if (safeHandle === "all") {
+    const listing =
+      await getShopifyProductListing(
+        limit,
+        after,
+      );
+
+    return {
+      collection: {
+        id: "shopify-all-products",
+        handle: "all",
+        title: "Shop All",
+        description:
+          "Explore the complete collection of products at The Dripped District.",
+        image: null,
+        source: "shopify-collection",
+      },
+
+      products: listing.products,
+
+      pageInfo: listing.pageInfo,
+    };
+  }
 
   // The browser carries this source flag into pagination. Without it, an alias
   // page backed by product search could accidentally switch back to an empty

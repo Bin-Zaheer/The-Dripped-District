@@ -1,7 +1,15 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
+
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -52,6 +60,214 @@ function money(value: {
   } catch {
     return `${value.amount} ${value.currencyCode}`;
   }
+}
+
+function getProductImageAlt(
+  product: ShopifyProduct,
+  image: { altText: string | null },
+  index: number,
+) {
+  const existing = image.altText?.trim();
+
+  if (
+    existing &&
+    !/^(image|img|photo|product image)$/i.test(
+      existing,
+    )
+  ) {
+    return existing;
+  }
+
+  const brand =
+    product.vendor &&
+    !product.title
+      .toLowerCase()
+      .includes(product.vendor.toLowerCase())
+      ? `${product.vendor} `
+      : "";
+
+  return `${brand}${product.title} – ${
+    index === 0
+      ? "main product image"
+      : `product view ${index + 1}`
+  }`;
+}
+
+const COLOR_SWATCHES: Record<string, string> = {
+  black: "#171717",
+  blk: "#171717",
+
+  white: "#FFFFFF",
+  wht: "#FFFFFF",
+  "off white": "#F5F1E8",
+  cream: "#F3E9D2",
+  ivory: "#FFFFF0",
+
+  grey: "#808080",
+  gray: "#808080",
+  gry: "#808080",
+  "light grey": "#D1D5DB",
+  "dark grey": "#4B5563",
+  "glacier grey": "#A5A9AE",
+  charcoal: "#36454F",
+  silver: "#C0C0C0",
+
+  navy: "#172554",
+  "navy blue": "#172554",
+  blue: "#2563EB",
+  "light blue": "#93C5FD",
+  "sky blue": "#7DD3FC",
+  "royal blue": "#2563EB",
+
+  red: "#DC2626",
+  burgundy: "#800020",
+  maroon: "#800000",
+  pink: "#EC4899",
+  blush: "#F4C2C2",
+
+  purple: "#7E22CE",
+  lilac: "#C8A2C8",
+  lavender: "#B9A0DC",
+
+  green: "#15803D",
+  olive: "#6B7132",
+  khaki: "#A89F73",
+  sage: "#9CAF88",
+  mint: "#A7F3D0",
+
+  brown: "#783F24",
+  chocolate: "#4B2E24",
+  tan: "#D2B48C",
+  beige: "#D6C3A5",
+  camel: "#C19A6B",
+  stone: "#B8AA96",
+  taupe: "#8B8178",
+
+  orange: "#EA580C",
+  yellow: "#EAB308",
+  gold: "#D4AF37",
+};
+
+function getColorSwatchStyle(
+  value: string,
+): CSSProperties {
+  const normalised = value
+    .toLowerCase()
+    .replace(/[_-]+/g, " ")
+    .replace(/[()[\]]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  // Allow manually supplied HEX colours too.
+  const hexColours = normalised.match(
+    /#[0-9a-f]{3,8}\b/gi,
+  );
+
+  if (hexColours?.length) {
+    const colours = [...new Set(hexColours)];
+
+    if (colours.length === 1) {
+      return {
+        backgroundColor: colours[0],
+      };
+    }
+
+    const stops = colours
+      .map((colour, index) => {
+        const start =
+          (index / colours.length) * 100;
+        const end =
+          ((index + 1) / colours.length) * 100;
+
+        return `${colour} ${start}% ${end}%`;
+      })
+      .join(", ");
+
+    return {
+      backgroundImage: `linear-gradient(135deg, ${stops})`,
+    };
+  }
+
+  const keys = Object.keys(COLOR_SWATCHES).sort(
+    (a, b) => b.length - a.length,
+  );
+
+  const segments = normalised
+    .split(/\s*(?:\/|\+|&|\band\b)\s*/i)
+    .filter(Boolean);
+
+  const resolveColour = (
+    segment: string,
+  ): string | undefined => {
+    if (COLOR_SWATCHES[segment]) {
+      return COLOR_SWATCHES[segment];
+    }
+
+    const match = keys.find((key) =>
+      segment.includes(key),
+    );
+
+    return match
+      ? COLOR_SWATCHES[match]
+      : undefined;
+  };
+
+  let colours = segments
+    .map(resolveColour)
+    .filter((colour): colour is string =>
+      Boolean(colour),
+    );
+
+  // Handle names such as "Black Glacier Grey".
+  if (colours.length === 0) {
+    const matches = keys.filter((key) =>
+      normalised.includes(key),
+    );
+
+    const filtered = matches.filter(
+      (key) =>
+        !matches.some(
+          (other) =>
+            other !== key && other.includes(key),
+        ),
+    );
+
+    colours = filtered.map(
+      (key) => COLOR_SWATCHES[key],
+    );
+  }
+
+  colours = [...new Set(colours)];
+
+  // Unknown colour: use a neutral striped fallback
+  // rather than guessing the product's colour.
+  if (colours.length === 0) {
+    return {
+      backgroundImage:
+        "repeating-linear-gradient(135deg, #F3F4F6 0px, #F3F4F6 7px, #D1D5DB 7px, #D1D5DB 14px)",
+    };
+  }
+
+  if (colours.length === 1) {
+    return {
+      backgroundColor: colours[0],
+    };
+  }
+
+  const stops = colours
+    .map((colour, index) => {
+      const start =
+        (index / colours.length) * 100;
+      const end =
+        ((index + 1) / colours.length) * 100;
+
+      return `${colour} ${start}% ${end}%`;
+    })
+    .join(", ");
+
+  return {
+    backgroundImage: `linear-gradient(135deg, ${stops})`,
+  };
 }
 
 function optionsFromVariant(
@@ -116,25 +332,60 @@ export default function PremiumProductPage({
     [product.options],
   );
 
+  // Always keep this variable because the existing
+  // selectedVariant and priceVariant logic uses it.
   const firstAvailableVariant =
     product.variants.find(
       (variant) => variant.availableForSale,
     ) ?? product.variants[0];
 
-  const [activeImage, setActiveImage] =
-    useState(0);
+  // Read a variant selected through the URL.
+  const searchParams = useSearchParams();
+
+  const requestedVariantId =
+    searchParams.get("variant");
+
+  const urlVariant = product.variants.find(
+    (variant) =>
+      variant.id === requestedVariantId,
+  );
+
+  // Prefer the URL variant, otherwise use available variant.
+  const initialVariant =
+    urlVariant ?? firstAvailableVariant;
+
+  const initialImageIndex = initialVariant?.image
+    ?.url
+    ? gallery.findIndex(
+        (image) =>
+          image.url === initialVariant.image?.url,
+      )
+    : 0;
+
+  const [activeImage, setActiveImage] = useState(
+    initialImageIndex >= 0
+      ? initialImageIndex
+      : 0,
+  );
+
   const mobileGalleryRef =
     useRef<HTMLDivElement | null>(null);
+
   const [selectedOptions, setSelectedOptions] =
     useState<Record<string, string>>(() =>
-      optionsFromVariant(firstAvailableVariant),
+      optionsFromVariant(initialVariant),
     );
+
   const [quantity, setQuantity] = useState(1);
+
   const [wishlistValues, setWishlistValues] =
     useState<string[]>([]);
+
   const [sizeGuideOpen, setSizeGuideOpen] =
     useState(false);
+
   const [adding, setAdding] = useState(false);
+
   const [cartError, setCartError] = useState("");
 
   const selectedVariant =
@@ -245,10 +496,9 @@ export default function PremiumProductPage({
     name: string,
     value: string,
   ) => {
-    const matchingAvailableVariant =
-      product.variants.find(
+    const compatibleVariants =
+      product.variants.filter(
         (variant) =>
-          variant.availableForSale &&
           variant.selectedOptions.some(
             (option) =>
               option.name === name &&
@@ -258,8 +508,10 @@ export default function PremiumProductPage({
             (option) => {
               if (option.name === name)
                 return true;
+
               const currentValue =
                 selectedOptions[option.name];
+
               return (
                 !currentValue ||
                 currentValue === option.value
@@ -268,36 +520,75 @@ export default function PremiumProductPage({
           ),
       );
 
-    const anyAvailableMatch =
-      matchingAvailableVariant ??
-      product.variants.find(
-        (variant) =>
-          variant.availableForSale &&
-          variant.selectedOptions.some(
-            (option) =>
-              option.name === name &&
-              option.value === value,
-          ),
+    const matchingVariant =
+      compatibleVariants.find(
+        (variant) => variant.availableForSale,
+      ) ??
+      compatibleVariants[0] ??
+      product.variants.find((variant) =>
+        variant.selectedOptions.some(
+          (option) =>
+            option.name === name &&
+            option.value === value,
+        ),
       );
 
-    const nextSelection = anyAvailableMatch
-      ? optionsFromVariant(anyAvailableMatch)
-      : { ...selectedOptions, [name]: value };
+    const nextSelection = matchingVariant
+      ? optionsFromVariant(matchingVariant)
+      : {
+          ...selectedOptions,
+          [name]: value,
+        };
 
     setSelectedOptions(nextSelection);
     setCartError("");
 
+    // Find the exact Shopify variant for this selection.
+    const nextVariant = product.variants.find(
+      (variant) =>
+        variant.selectedOptions.every(
+          (option) =>
+            nextSelection[option.name] ===
+            option.value,
+        ),
+    );
+
+    // Keep the selected variant in the URL.
+    // This allows direct links to specific sizes and colours.
+    const nextParams = new URLSearchParams(
+      window.location.search,
+    );
+
+    if (nextVariant) {
+      nextParams.set("variant", nextVariant.id);
+    } else {
+      nextParams.delete("variant");
+    }
+
+    const query = nextParams.toString();
+
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${
+        query ? `?${query}` : ""
+      }${window.location.hash}`,
+    );
+
+    // Change to the matching colour image, when available.
     if (
       name === colorOption?.name &&
-      anyAvailableMatch?.image?.url
+      matchingVariant?.image?.url
     ) {
       const imageIndex = gallery.findIndex(
         (image) =>
           image.url ===
-          anyAvailableMatch.image?.url,
+          matchingVariant.image?.url,
       );
-      if (imageIndex >= 0)
+
+      if (imageIndex >= 0) {
         goToMobileImage(imageIndex);
+      }
     }
   };
 
@@ -344,6 +635,23 @@ export default function PremiumProductPage({
       return null;
     return image;
   };
+
+  useEffect(() => {
+    const slider = mobileGalleryRef.current;
+
+    if (
+      !slider ||
+      !slider.clientWidth ||
+      activeImage === 0
+    ) {
+      return;
+    }
+
+    slider.scrollTo({
+      left: activeImage * slider.clientWidth,
+      behavior: "auto",
+    });
+  }, [activeImage]);
 
   const addToBag = async () => {
     if (!selectedVariant) {
@@ -394,6 +702,24 @@ export default function PremiumProductPage({
   const selectedColor = colorOption
     ? (selectedOptions[colorOption.name] ?? "")
     : "";
+
+  const selectedOptionsMessage = Object.entries(
+    selectedOptions,
+  )
+    .filter(
+      ([, value]) =>
+        value && value !== "Default Title",
+    )
+    .map(([name, value]) => `${name}: ${value}`)
+    .join(", ");
+
+  const whatsappMessage =
+    `Hi, I'm interested in ${product.title}` +
+    (selectedOptionsMessage
+      ? ` (${selectedOptionsMessage})`
+      : "") +
+    ". Could you please help me with availability or sourcing?";
+
   const genderTag = product.tags.find((tag) =>
     /^(men|mens|women|womens|unisex)$/i.test(tag),
   );
@@ -572,7 +898,7 @@ export default function PremiumProductPage({
             )}
           </div>
 
-          <div className="hidden lg:grid lg:grid-cols-1 lg:gap-2">  
+          <div className="hidden lg:grid lg:grid-cols-1 lg:gap-2">
             <button
               type="button"
               onClick={() => changeImage("next")}
@@ -627,10 +953,11 @@ export default function PremiumProductPage({
                       </span>
                       <img
                         src={image.url}
-                        alt={
-                          image.altText ||
-                          `${product.title} view ${index + 1}`
-                        }
+                        alt={getProductImageAlt(
+                          product,
+                          image,
+                          index,
+                        )}
                         loading="lazy"
                         className="h-full w-full object-contain p-3 transition-transform duration-700 group-hover:scale-[1.04] sm:p-6"
                       />
@@ -828,59 +1155,76 @@ export default function PremiumProductPage({
                     )}
                   </div>
                 ) : isColour ? (
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-4">
                     {option.values.map(
                       (value) => {
                         const selected =
                           selectedOptions[
                             option.name
                           ] === value;
+
                         const available =
                           optionValueAvailable(
                             option.name,
                             value,
                           );
-                        const swatchImage =
-                          variantImageForOption(
-                            option.name,
-                            value,
-                          );
+
                         return (
                           <button
                             key={value}
                             type="button"
-                            disabled={!available}
                             onClick={() =>
                               updateOption(
                                 option.name,
                                 value,
                               )
                             }
+                            aria-label={`Select colour ${value}${
+                              available
+                                ? ""
+                                : ", currently unavailable"
+                            }`}
                             aria-pressed={
                               selected
                             }
-                            className={`group flex min-w-[72px] flex-col items-center gap-2 border p-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${selected ? "border-black" : "border-black/15 hover:border-black"}`}
+                            title={value}
+                            className="group flex min-w-[76px] flex-col items-center gap-2.5"
                           >
-                            <span className="block h-[58px] w-[58px] overflow-hidden bg-white">
-                              {swatchImage ? (
-                                <img
-                                  src={
-                                    swatchImage.url
-                                  }
-                                  alt={`${value} option`}
-                                  loading="lazy"
-                                  className="h-full w-full object-contain"
-                                />
-                              ) : (
-                                <span className="flex h-full w-full items-center justify-center bg-black/[0.035] text-[8px] font-bold uppercase text-black/45">
-                                  {value.slice(
-                                    0,
-                                    3,
-                                  )}
+                            {/* Colour swatch */}
+                            <span
+                              className={`relative flex h-[58px] w-[58px] items-center justify-center rounded-full border transition-all duration-300 ${
+                                selected
+                                  ? "border-black p-[3px] shadow-[0_0_0_1px_white,0_0_0_2px_black]"
+                                  : "border-black/15 p-[3px] group-hover:border-black/50"
+                              } ${
+                                !available
+                                  ? "opacity-40"
+                                  : ""
+                              }`}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="h-full w-full rounded-full border border-black/10"
+                                style={getColorSwatchStyle(
+                                  value,
+                                )}
+                              />
+
+                              {!available && (
+                                <span className="absolute inset-0 flex items-center justify-center">
+                                  <span className="h-px w-12 rotate-[-45deg] bg-black/70" />
                                 </span>
                               )}
                             </span>
-                            <span className="max-w-[90px] truncate text-[8px] font-bold uppercase tracking-[0.1em]">
+
+                            {/* Colour name */}
+                            <span
+                              className={`max-w-[90px] text-center text-[9px] font-bold uppercase tracking-[0.1em] transition-colors ${
+                                selected
+                                  ? "text-black"
+                                  : "text-black/45 group-hover:text-black"
+                              }`}
+                            >
                               {value}
                             </span>
                           </button>
@@ -905,7 +1249,16 @@ export default function PremiumProductPage({
                           <button
                             key={value}
                             type="button"
-                            disabled={!available}
+                            aria-label={`${value}${
+                              available
+                                ? ""
+                                : ", currently unavailable. Select to enquire on WhatsApp."
+                            }`}
+                            title={
+                              !available
+                                ? "Currently unavailable — select to enquire on WhatsApp"
+                                : undefined
+                            }
                             onClick={() =>
                               updateOption(
                                 option.name,
@@ -1018,7 +1371,7 @@ export default function PremiumProductPage({
           {!isAvailable && (
             <a
               href={`https://wa.me/447908109637?text=${encodeURIComponent(
-                "Hi, I'm interested in this product. Although it is currently out of stock, I need it urgently. Could you please help me?",
+                whatsappMessage,
               )}`}
               target="_blank"
               rel="noopener noreferrer"
