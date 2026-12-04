@@ -13,6 +13,10 @@ import type {
   ShopifyCollectionSummary,
 } from "@/lib/shopify";
 
+import ProductPrice, {
+  isDiscountedPrice,
+} from "@/components/ProductPrice";
+
 type CollectionClientProps = {
   collection: ShopifyCollectionSummary;
   initialProducts: ShopifyCollectionProduct[];
@@ -68,17 +72,9 @@ function productImages(
 function isOnSale(
   product: ShopifyCollectionProduct,
 ) {
-  const current = Number(
-    product.priceRange.minVariantPrice.amount,
-  );
-  const compareAt = Number(
-    product.compareAtPriceRange?.minVariantPrice
-      ?.amount,
-  );
-  return (
-    Number.isFinite(current) &&
-    Number.isFinite(compareAt) &&
-    compareAt > current
+  return isDiscountedPrice(
+    product.priceRange.minVariantPrice,
+    product.compareAtPriceRange?.minVariantPrice,
   );
 }
 
@@ -236,13 +232,13 @@ export default function CollectionClient({
             <span>
               Curated by The Dripped District
             </span>
-            <span>
+            {/* <span>
               {products.length}
               {pageInfo.hasNextPage
                 ? "+"
                 : ""}{" "}
               products loaded
-            </span>
+            </span> */}
           </div>
         </div>
       </section>
@@ -258,11 +254,11 @@ export default function CollectionClient({
               {collection.title}
             </h2>
           </div>
-          <p className="text-right text-[8px] font-bold uppercase tracking-[0.15em] text-black/45">
+          {/* <p className="text-right text-[8px] font-bold uppercase tracking-[0.15em] text-black/45">
             {products.length}
             {pageInfo.hasNextPage ? "+" : ""}{" "}
             items
-          </p>
+          </p> */}
         </div>
 
         {products.length > 0 ? (
@@ -345,23 +341,21 @@ export default function CollectionClient({
                       <h3 className="line-clamp-2 min-h-[36px] text-[10px] font-bold uppercase leading-[1.55] tracking-[-0.015em] transition-opacity group-hover:opacity-55 sm:text-[11px]">
                         {product.title}
                       </h3>
-                      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-black/10 pt-2.5">
-                        {onSale ? (
-                          <span className="text-[10px] font-medium text-black/40 line-through">
-                            {formatMoney(
-                              product
-                                .compareAtPriceRange
-                                .minVariantPrice,
-                            )}
-                          </span>
-                        ) : null}
-                        <span className="text-[12px] font-black tabular-nums">
-                          {formatMoney(
-                            product.priceRange
-                              .minVariantPrice,
-                          )}
-                        </span>
-                      </div>
+                      <ProductPrice
+                        price={
+                          product.priceRange
+                            .minVariantPrice
+                        }
+                        compareAtPrice={
+                          product
+                            .compareAtPriceRange
+                            .minVariantPrice
+                        }
+                        className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-black/10 pt-2.5"
+                        compareAtClassName="text-[10px] font-medium text-black/40 line-through"
+                        priceClassName="text-[12px] font-black tabular-nums"
+                        salePriceClassName="text-[12px] font-black tabular-nums"
+                      />
                     </div>
                   </Link>
                 </article>

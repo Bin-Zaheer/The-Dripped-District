@@ -14,6 +14,13 @@ import Footer from "@/components/Footer";
 import { ShopifyCartProvider } from "@/components/ShopifyCartProvider";
 import { Providers } from "./providers";
 
+import {
+  SITE_URL,
+  SITE_NAME,
+  SITE_DESCRIPTION,
+} from "@/lib/site";
+import GlobalJsonLd from "@/components/seo/GlobalJsonLd";
+
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
@@ -24,55 +31,61 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const SITE_URL = "https://thedrippeddistrict.com";
-
-const SITE_NAME = "The Dripped District";
-
 const DEFAULT_DESCRIPTION =
   "Discover streetwear, sneakers and accessories at The Dripped District. Explore our collection of clothing and footwear from popular brands and independent designers.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
 
-  applicationName: SITE_NAME,
-
   title: {
     default:
-      "The Dripped District | Streetwear, Sneakers & Accessories",
+      "The Dripped District | Premium Streetwear, Tracksuits & Trainers",
     template: "%s | The Dripped District",
   },
 
-  description: DEFAULT_DESCRIPTION,
+  description: SITE_DESCRIPTION,
+
+  applicationName: SITE_NAME,
 
   creator: SITE_NAME,
+
   publisher: SITE_NAME,
+
+  category: "fashion",
 
   openGraph: {
     type: "website",
     locale: "en_GB",
     siteName: SITE_NAME,
     title:
-      "The Dripped District | Streetwear, Sneakers & Accessories",
-    description: DEFAULT_DESCRIPTION,
+      "The Dripped District | Premium Streetwear, Tracksuits & Trainers",
+    description: SITE_DESCRIPTION,
+    url: SITE_URL,
   },
 
   twitter: {
     card: "summary",
     title:
-      "The Dripped District | Streetwear, Sneakers & Accessories",
-    description: DEFAULT_DESCRIPTION,
+      "The Dripped District | Premium Streetwear, Tracksuits & Trainers",
+    description: SITE_DESCRIPTION,
   },
 
   robots: {
     index: true,
     follow: true,
+
     googleBot: {
       index: true,
       follow: true,
-      "max-video-preview": -1,
       "max-image-preview": "large",
       "max-snippet": -1,
+      "max-video-preview": -1,
     },
+  },
+
+  icons: {
+    icon: "/favicon.ico",
+    apple: "/apple-icon.png",
   },
 };
 
@@ -81,12 +94,13 @@ export default function RootLayout({
 }: LayoutProps<"/">) {
   return (
     <html
-      lang="en"
+      lang="en-GB"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <Providers>
           <ShopifyCartProvider>
+            <GlobalJsonLd />
             <Announcement />
 
             <Header />

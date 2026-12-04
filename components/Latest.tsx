@@ -16,6 +16,11 @@ import {
   X,
 } from "lucide-react";
 
+import ProductPrice, {
+  hasDisplayablePrice,
+  isDiscountedPrice,
+} from "@/components/ProductPrice";
+
 type Category =
   | "ALL"
   | "CLOTHING"
@@ -289,26 +294,6 @@ function getProductCategory(
   return titleCategory ?? "OTHER";
 }
 
-function formatMoney(
-  value: ShopifyMoney,
-): string {
-  const amount = Number(value.amount);
-
-  if (!Number.isFinite(amount)) {
-    return `${value.amount} ${value.currencyCode}`;
-  }
-
-  try {
-    return new Intl.NumberFormat("en-GB", {
-      style: "currency",
-      currency: value.currencyCode,
-      maximumFractionDigits: 2,
-    }).format(amount);
-  } catch {
-    return `${value.amount} ${value.currencyCode}`;
-  }
-}
-
 function getProductImages(
   product: LatestProduct,
 ): ShopifyImage[] {
@@ -332,35 +317,30 @@ function getProductImages(
 }
 
 function getSaleDetails(product: LatestProduct) {
-  const current = Number(
-    product.priceRange?.minVariantPrice?.amount,
-  );
+  const currentPrice =
+    product.priceRange.minVariantPrice;
 
-  const compareAt = Number(
-    product.compareAtPriceRange?.minVariantPrice
-      ?.amount,
-  );
+  const compareAtPrice =
+    product.compareAtPriceRange.minVariantPrice;
 
+  // Zero-price products must never show a Sale badge.
   if (
-    !Number.isFinite(current) ||
-    !Number.isFinite(compareAt) ||
-    current < 0 ||
-    compareAt <= current
+    !isDiscountedPrice(
+      currentPrice,
+      compareAtPrice,
+    )
   ) {
     return null;
   }
 
-  const discount =
-    compareAt > 0
-      ? Math.round(
-          (1 - current / compareAt) * 100,
-        )
-      : 0;
+  const current = Number(currentPrice.amount);
+  const compareAt = Number(compareAtPrice.amount);
 
   return {
-    originalPrice:
-      product.compareAtPriceRange.minVariantPrice,
-    discount,
+    originalPrice: compareAtPrice,
+    discount: Math.round(
+      (1 - current / compareAt) * 100,
+    ),
   };
 }
 
@@ -653,7 +633,7 @@ export default function Latest() {
             </p>
 
             <div className="mt-8 grid grid-cols-2 gap-5 border-t border-white/20 pt-5">
-              <div>
+              {/* <div>
                 <p className="text-3xl font-black tabular-nums">
                   {isLoading
                     ? "—"
@@ -663,9 +643,9 @@ export default function Latest() {
                 <p className="mt-2 text-[8px] font-bold uppercase tracking-[0.17em] text-white/40">
                   Products loaded
                 </p>
-              </div>
+              </div> */}
 
-              <div>
+              {/* <div>
                 <p className="text-3xl font-black tabular-nums">
                   {isLoading
                     ? "—"
@@ -674,7 +654,7 @@ export default function Latest() {
                 <p className="mt-2 text-[8px] font-bold uppercase tracking-[0.17em] text-white/40">
                   New in 30 days
                 </p>
-              </div>
+              </div> */}
             </div>
           </div>
         </div>
@@ -756,13 +736,13 @@ export default function Latest() {
           </div>
 
           <p className="shrink-0 text-[9px] font-semibold uppercase tracking-[0.14em] text-black/45">
-            {isLoading
+            {/* {isLoading
               ? "Loading latest products..."
               : `${filteredProducts.length} products ${
                   hasNextPage
                     ? "loaded so far"
                     : "available"
-                }`}
+                }`} */}
           </p>
         </div>
 
@@ -943,22 +923,21 @@ export default function Latest() {
                           {product.title}
                         </Link>
 
-                        <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-black/10 pt-3">
-                          {sale && (
-                            <span className="text-[11px] font-medium text-black/40 line-through">
-                              {formatMoney(
-                                sale.originalPrice,
-                              )}
-                            </span>
-                          )}
-
-                          <span className="text-[13px] font-black tabular-nums text-black">
-                            {formatMoney(
-                              product.priceRange
-                                .minVariantPrice,
-                            )}
-                          </span>
-                        </div>
+                        <ProductPrice
+                          price={
+                            product.priceRange
+                              .minVariantPrice
+                          }
+                          compareAtPrice={
+                            product
+                              .compareAtPriceRange
+                              .minVariantPrice
+                          }
+                          className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-black/10 pt-3"
+                          compareAtClassName="text-[11px] font-medium text-black/40 line-through"
+                          priceClassName="text-[13px] font-black tabular-nums text-black"
+                          salePriceClassName="text-[13px] font-black tabular-nums text-black"
+                        />
                       </div>
                     </article>
                   );
@@ -1132,22 +1111,22 @@ export default function Latest() {
                 {quickViewProduct.title}
               </h3>
 
-              <div className="mt-6 flex flex-wrap items-center gap-3 border-y border-black/15 py-5">
-                {quickViewSale && (
-                  <span className="text-base text-black/40 line-through">
-                    {formatMoney(
-                      quickViewSale.originalPrice,
-                    )}
-                  </span>
-                )}
-
-                <span className="text-xl font-black tabular-nums">
-                  {formatMoney(
-                    quickViewProduct.priceRange
-                      .minVariantPrice,
-                  )}
-                </span>
-              </div>
+              {hasDisplayablePrice(
+  quickViewProduct.priceRange.minVariantPrice,
+) && (
+  <ProductPrice
+    price={
+      quickViewProduct.priceRange.minVariantPrice
+    }
+    compareAtPrice={
+      quickViewProduct.compareAtPriceRange.minVariantPrice
+    }
+    className="mt-6 flex flex-wrap items-center gap-3 border-y border-black/15 py-5"
+    compareAtClassName="text-base text-black/40 line-through"
+    priceClassName="text-xl font-black tabular-nums"
+    salePriceClassName="text-xl font-black tabular-nums"
+  />
+)}
 
               <p className="mt-6 text-[11px] leading-6 text-black/50">
                 Explore the full product page for

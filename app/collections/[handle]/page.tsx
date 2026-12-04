@@ -34,6 +34,12 @@ export async function generateMetadata({
   const { handle: rawHandle } = await params;
   const handle = rawHandle.trim().toLowerCase();
 
+  const SITE_URL =
+    process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(
+      /\/+$/,
+      "",
+    ) || "https://thedrippeddistrict.com";
+
   if (
     !/^[a-z0-9][a-z0-9-]{0,254}$/.test(handle)
   ) {
@@ -43,6 +49,40 @@ export async function generateMetadata({
       robots: {
         index: false,
         follow: false,
+      },
+    };
+  }
+
+  // Shop All is a virtual collection,
+  // not a regular Shopify collection.
+  if (handle === "all") {
+    const title = "Shop All Clothing & Footwear";
+
+    const description =
+      "Shop all clothing, tracksuits, jackets and trainers at The Dripped District. Explore our complete collection of streetwear and footwear.";
+
+    const canonicalUrl = `${SITE_URL}/collections/all`;
+
+    return {
+      title,
+      description,
+
+      alternates: {
+        canonical: canonicalUrl,
+      },
+
+      openGraph: {
+        title,
+        description,
+        siteName: "THE DRIPPED DISTRICT",
+        type: "website",
+        url: canonicalUrl,
+      },
+
+      twitter: {
+        card: "summary",
+        title,
+        description,
       },
     };
   }
@@ -77,9 +117,17 @@ export async function generateMetadata({
     };
   }
 
-  const title =
+  const rawTitle =
     collection.seo?.title?.trim() ||
-    `${collection.title} | The Dripped District`;
+    collection.title;
+
+  const title =
+    rawTitle
+      .replace(
+        /\s*(?:\||–|-)\s*The Dripped District\s*$/i,
+        "",
+      )
+      .trim() || collection.title;
 
   const description = cleanCollectionDescription(
     collection.seo?.description ||

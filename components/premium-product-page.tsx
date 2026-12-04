@@ -8,6 +8,11 @@ import {
   type CSSProperties,
 } from "react";
 
+import ProductPrice, {
+  hasDisplayablePrice,
+  isDiscountedPrice,
+} from "@/components/ProductPrice";
+
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -406,11 +411,12 @@ export default function PremiumProductPage({
   const salePrice = priceVariant?.price;
   const compareAtPrice =
     priceVariant?.compareAtPrice;
-  const hasDiscount = Boolean(
-    salePrice &&
-    compareAtPrice &&
-    Number(compareAtPrice.amount) >
-      Number(salePrice.amount),
+  const hasVisiblePrice =
+    hasDisplayablePrice(salePrice);
+
+  const hasDiscount = isDiscountedPrice(
+    salePrice,
+    compareAtPrice,
   );
   const discount =
     hasDiscount && salePrice && compareAtPrice
@@ -1006,31 +1012,27 @@ export default function PremiumProductPage({
           </div>
 
           {/* Price */}
-          <div className="flex items-end justify-between gap-4 border-b border-black/15 py-5">
-            <div>
-              <div className="flex flex-wrap items-center gap-3">
-                {salePrice && (
-                  <span className="text-[23px] font-black tracking-[-0.055em]">
-                    {money(salePrice)}
-                  </span>
-                )}
-                {hasDiscount &&
-                  compareAtPrice && (
-                    <span className="text-[13px] font-medium text-black/40 line-through">
-                      {money(compareAtPrice)}
-                    </span>
-                  )}
+          {/* Price */}
+          {hasVisiblePrice && (
+            <div className="flex items-end justify-between gap-4 border-b border-black/15 py-5">
+              <div>
+                <ProductPrice
+                  price={salePrice}
+                  compareAtPrice={compareAtPrice}
+                  className="flex flex-wrap items-center gap-3"
+                  priceClassName="text-[23px] font-black tracking-[-0.055em]"
+                  salePriceClassName="text-[23px] font-black tracking-[-0.055em]"
+                  compareAtClassName="text-[13px] font-medium text-black/40 line-through"
+                />
               </div>
-              {/* <p className="mt-1 text-[8px] font-bold uppercase tracking-[0.16em] text-black/40">
-                Live price from Shopify
-              </p> */}
+
+              {discount !== null && (
+                <span className="border border-black bg-black px-3 py-2 text-[8px] font-black uppercase tracking-[0.15em] text-white">
+                  Save {discount}%
+                </span>
+              )}
             </div>
-            {discount !== null && (
-              <span className="border border-black bg-black px-3 py-2 text-[8px] font-black uppercase tracking-[0.15em] text-white">
-                Save {discount}%
-              </span>
-            )}
-          </div>
+          )}
 
           {/* Fit note only appears when a fit tag exists in Shopify */}
           {fit && (
@@ -1670,12 +1672,15 @@ export default function PremiumProductPage({
                     {item.title}
                   </h3>
                   <div className="mt-3 flex items-center justify-between gap-2 border-t border-black/15 pt-3">
-                    <p className="text-[11px] font-black">
-                      {money(
+                    <ProductPrice
+                      price={
                         item.priceRange
-                          .minVariantPrice,
-                      )}
-                    </p>
+                          .minVariantPrice
+                      }
+                      className=""
+                      priceClassName="text-[11px] font-black"
+                      salePriceClassName="text-[11px] font-black"
+                    />
                     <span className="inline-flex items-center gap-1 text-[8px] font-bold uppercase tracking-[0.12em] text-black/45">
                       View{" "}
                       <ArrowUpRight size={11} />

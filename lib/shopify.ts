@@ -1134,6 +1134,7 @@ export async function searchShopifyProducts(
 export async function getShopifyProductListing(
   first = 250,
   after: string | null = null,
+  cacheInUseCacheScope = false,
 ): Promise<ShopifyListingPage> {
   const limit = Math.max(
     1,
@@ -1155,7 +1156,9 @@ export async function getShopifyProductListing(
   }>(
     SHOPIFY_LISTING_PRODUCTS_QUERY,
     { first: limit, after },
-    true,
+    !cacheInUseCacheScope,
+    undefined,
+    cacheInUseCacheScope,
   );
 
   return {
@@ -1167,6 +1170,18 @@ export async function getShopifyProductListing(
     ),
     pageInfo: data.products.pageInfo,
   };
+}
+
+export async function getHomepageShopifyProductListing(): Promise<ShopifyListingPage> {
+  "use cache";
+
+  cacheLife("minutes");
+
+  return getShopifyProductListing(
+    250,
+    null,
+    true,
+  );
 }
 
 /*

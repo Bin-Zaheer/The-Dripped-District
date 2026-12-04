@@ -5,8 +5,12 @@ import {
   useMemo,
   useState,
 } from "react";
+import { Suspense } from "react";
 import Link from "next/link";
 import { useInfiniteQuery } from "@tanstack/react-query";
+import ProductPrice, {
+  isDiscountedPrice,
+} from "@/components/ProductPrice";
 
 type Brand =
   | "ASICS"
@@ -17,6 +21,10 @@ type Brand =
 type ShopifyMoney = {
   amount: string;
   currencyCode: string;
+};
+
+type BestsellersProps = {
+  initialPage?: ListingPage | null;
 };
 
 type ShopifyImage = {
@@ -184,23 +192,6 @@ function getProductBrand(
   return null;
 }
 
-function formatMoney(value: ShopifyMoney) {
-  const amount = Number(value.amount);
-  if (!Number.isFinite(amount)) {
-    return `${value.amount} ${value.currencyCode}`;
-  }
-
-  try {
-    return new Intl.NumberFormat("en-GB", {
-      style: "currency",
-      currency: value.currencyCode,
-      maximumFractionDigits: 2,
-    }).format(amount);
-  } catch {
-    return `${value.amount} ${value.currencyCode}`;
-  }
-}
-
 function getProductImages(
   product: ShopifyListingProduct,
 ) {
@@ -239,7 +230,9 @@ function isOnSale(
   );
 }
 
-export default function Bestsellers() {
+function BestsellersContent({
+  initialPage = null,
+}: BestsellersProps) {
   const [selectedBrand, setSelectedBrand] =
     useState<Brand>("ASICS");
   const [quickviewProduct, setQuickviewProduct] =
@@ -248,6 +241,13 @@ export default function Bestsellers() {
     useState(INITIAL_VISIBLE_COUNT);
 
   const productsQuery = useInfiniteQuery({
+    initialData: initialPage
+      ? {
+          pages: [initialPage],
+          pageParams: [null],
+        }
+      : undefined,
+
     queryKey: SHOPIFY_PRODUCTS_QUERY_KEY,
     queryFn: ({ pageParam, signal }) =>
       fetchProductPage(pageParam, signal),
@@ -374,7 +374,12 @@ export default function Bestsellers() {
       null)
     : null;
   const quickviewOnSale = quickviewProduct
-    ? isOnSale(quickviewProduct)
+    ? isDiscountedPrice(
+        quickviewProduct.priceRange
+          .minVariantPrice,
+        quickviewProduct.compareAtPriceRange
+          .minVariantPrice,
+      )
     : false;
 
   return (
@@ -432,11 +437,11 @@ export default function Bestsellers() {
 
         {/* PRODUCT COUNT + LIVE SYNC STATUS */}
         <div className="mb-5 flex items-center justify-between gap-3">
-          <p className="text-[10px] font-medium uppercase tracking-wider text-neutral-500">
+          {/* <p className="text-[10px] font-medium uppercase tracking-wider text-neutral-500">
             {isInitialLoading
               ? "LOADING PRODUCTS"
               : `${brandProducts.length} ${productsQuery.hasNextPage ? "PRODUCTS LOADED" : "PRODUCTS"}`}
-          </p>
+          </p> */}
 
           <span
             className="text-right text-[9px] uppercase tracking-[0.14em] text-neutral-400"
@@ -494,7 +499,12 @@ export default function Bestsellers() {
                 images[0] ?? null;
               const secondaryImage =
                 images[1] ?? null;
-              const onSale = isOnSale(product);
+              const onSale = isDiscountedPrice(
+                product.priceRange
+                  .minVariantPrice,
+                product.compareAtPriceRange
+                  .minVariantPrice,
+              );
               const productHref = `/products/${product.handle}`;
 
               return (
@@ -609,34 +619,23 @@ export default function Bestsellers() {
                     </Link>
 
                     {/* Shopify price range: the displayed price is the lowest variant price. */}
-                    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="text-[12px] text-neutral-500">
-                        From
-                      </span>
-
-                      {onSale && (
-                        <span className="text-[13px] text-neutral-400 line-through">
-                          {formatMoney(
-                            product
-                              .compareAtPriceRange
-                              .minVariantPrice,
-                          )}
-                        </span>
-                      )}
-
-                      <span
-                        className={`text-[14px] font-semibold ${
-                          onSale
-                            ? "text-red-700"
-                            : "text-neutral-900"
-                        }`}
-                      >
-                        {formatMoney(
-                          product.priceRange
-                            .minVariantPrice,
-                        )}
-                      </span>
-                    </div>
+                    <ProductPrice
+                      price={
+                        product.priceRange
+                          .minVariantPrice
+                      }
+                      compareAtPrice={
+                        product
+                          .compareAtPriceRange
+                          .minVariantPrice
+                      }
+                      showFrom
+                      className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1"
+                      prefixClassName="text-[12px] text-neutral-500"
+                      compareAtClassName="text-[13px] text-neutral-400 line-through"
+                      priceClassName="text-[14px] font-semibold text-neutral-900"
+                      salePriceClassName="text-[14px] font-semibold text-red-700"
+                    />
                   </div>
                 </article>
               );
@@ -772,32 +771,23 @@ export default function Bestsellers() {
                 {quickviewProduct.title}
               </h3>
 
-              <div className="mt-4 flex flex-wrap items-center gap-2.5">
-                <span className="text-xs text-neutral-500">
-                  From
-                </span>
-                {quickviewOnSale && (
-                  <span className="text-sm text-neutral-400 line-through">
-                    {formatMoney(
-                      quickviewProduct
-                        .compareAtPriceRange
-                        .minVariantPrice,
-                    )}
-                  </span>
-                )}
-                <span
-                  className={`text-base font-semibold ${
-                    quickviewOnSale
-                      ? "text-red-700"
-                      : "text-neutral-950"
-                  }`}
-                >
-                  {formatMoney(
-                    quickviewProduct.priceRange
-                      .minVariantPrice,
-                  )}
-                </span>
-              </div>
+              <ProductPrice
+                price={
+                  quickviewProduct.priceRange
+                    .minVariantPrice
+                }
+                compareAtPrice={
+                  quickviewProduct
+                    .compareAtPriceRange
+                    .minVariantPrice
+                }
+                showFrom
+                className="mt-4 flex flex-wrap items-center gap-2.5"
+                prefixClassName="text-xs text-neutral-500"
+                compareAtClassName="text-sm text-neutral-400 line-through"
+                priceClassName="text-base font-semibold text-neutral-950"
+                salePriceClassName="text-base font-semibold text-red-700"
+              />
 
               <div className="my-7 h-px w-full bg-neutral-200" />
 
@@ -834,5 +824,44 @@ export default function Bestsellers() {
         </div>
       )}
     </section>
+  );
+}
+
+function BestsellersFallback() {
+  return (
+    <section className="w-full bg-white py-12 text-neutral-950 sm:py-16">
+      <div className="mx-auto max-w-[1600px] px-4 sm:px-8 lg:px-10">
+        <div className="mb-7 border-b border-neutral-200 pb-5">
+          <div className="h-2 w-40 animate-pulse bg-neutral-200" />
+          <div className="mt-4 h-7 w-48 animate-pulse bg-neutral-200" />
+        </div>
+
+        <div className="grid grid-cols-2 gap-x-3 gap-y-9 sm:grid-cols-3 sm:gap-x-4 lg:grid-cols-4 xl:grid-cols-6">
+          {Array.from({ length: 12 }).map(
+            (_, index) => (
+              <div
+                key={index}
+                className="min-w-0 animate-pulse"
+              >
+                <div className="aspect-[3/4] w-full bg-[#f6f5f2]" />
+                <div className="mt-4 h-2 w-1/3 bg-neutral-200" />
+                <div className="mt-3 h-3 w-4/5 bg-neutral-200" />
+                <div className="mt-3 h-3 w-1/2 bg-neutral-200" />
+              </div>
+            ),
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export default function Bestsellers(
+  props: BestsellersProps,
+) {
+  return (
+    <Suspense fallback={<BestsellersFallback />}>
+      <BestsellersContent {...props} />
+    </Suspense>
   );
 }

@@ -6,8 +6,17 @@ import {
   useState,
   type MouseEvent,
 } from "react";
+import { Suspense } from "react";
 import Link from "next/link";
 import { useInfiniteQuery } from "@tanstack/react-query";
+
+import ProductPrice, {
+  isDiscountedPrice,
+} from "@/components/ProductPrice";
+
+type NewarrivalsProps = {
+  initialPage?: ListingPage | null;
+};
 
 type Category =
   | "ALL"
@@ -301,7 +310,9 @@ function isOnSale(
   );
 }
 
-export default function Newarrivals() {
+function NewarrivalsContent({
+  initialPage = null,
+}: NewarrivalsProps) {
   const [selectedTab, setSelectedTab] =
     useState<Category>("ALL");
   const [quickviewProduct, setQuickviewProduct] =
@@ -310,6 +321,13 @@ export default function Newarrivals() {
     useState(INITIAL_VISIBLE_COUNT);
 
   const productsQuery = useInfiniteQuery({
+    initialData: initialPage
+      ? {
+          pages: [initialPage],
+          pageParams: [null],
+        }
+      : undefined,
+
     queryKey: NEW_ARRIVALS_QUERY_KEY,
     queryFn: ({ pageParam, signal }) =>
       fetchProductPage(pageParam, signal),
@@ -480,11 +498,11 @@ export default function Newarrivals() {
 
         {/* PRODUCT COUNT + LIVE CACHE STATUS */}
         <div className="mb-5 flex items-center justify-between gap-3">
-          <p className="text-[10px] font-medium tracking-wider text-neutral-500">
+          {/* <p className="text-[10px] font-medium tracking-wider text-neutral-500">
             {isInitialLoading
               ? "LOADING PRODUCTS"
               : `${filteredProducts.length} ${productsQuery.hasNextPage ? "PRODUCTS LOADED" : "PRODUCTS"}`}
-          </p>
+          </p> */}
 
           <span
             className="text-right text-[9px] uppercase tracking-[0.14em] text-neutral-400"
@@ -542,7 +560,12 @@ export default function Newarrivals() {
                 images[0] ?? null;
               const secondaryImage =
                 images[1] ?? null;
-              const onSale = isOnSale(product);
+              const onSale = isDiscountedPrice(
+                product.priceRange
+                  .minVariantPrice,
+                product.compareAtPriceRange
+                  .minVariantPrice,
+              );
               const productHref = `/products/${product.handle}`;
 
               return (
@@ -637,25 +660,21 @@ export default function Newarrivals() {
                       {product.title}
                     </Link>
 
-                    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-                      {onSale && (
-                        <span className="text-[13px] text-neutral-400 line-through">
-                          {formatMoney(
-                            product
-                              .compareAtPriceRange
-                              .minVariantPrice,
-                          )}
-                        </span>
-                      )}
-                      <span
-                        className={`text-[14px] font-semibold ${onSale ? "text-red-700" : "text-neutral-900"}`}
-                      >
-                        {formatMoney(
-                          product.priceRange
-                            .minVariantPrice,
-                        )}
-                      </span>
-                    </div>
+                    <ProductPrice
+                      price={
+                        product.priceRange
+                          .minVariantPrice
+                      }
+                      compareAtPrice={
+                        product
+                          .compareAtPriceRange
+                          .minVariantPrice
+                      }
+                      className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1"
+                      compareAtClassName="text-[13px] text-neutral-400 line-through"
+                      priceClassName="text-[14px] font-semibold text-neutral-900"
+                      salePriceClassName="text-[14px] font-semibold text-red-700"
+                    />
                   </div>
                 </article>
               );
@@ -780,25 +799,21 @@ export default function Newarrivals() {
                 {quickviewProduct.title}
               </h3>
 
-              <div className="mt-4 flex flex-wrap items-center gap-3">
-                {isOnSale(quickviewProduct) && (
-                  <span className="text-sm text-neutral-400 line-through">
-                    {formatMoney(
-                      quickviewProduct
-                        .compareAtPriceRange
-                        .minVariantPrice,
-                    )}
-                  </span>
-                )}
-                <span
-                  className={`text-base font-semibold ${isOnSale(quickviewProduct) ? "text-red-700" : "text-neutral-900"}`}
-                >
-                  {formatMoney(
-                    quickviewProduct.priceRange
-                      .minVariantPrice,
-                  )}
-                </span>
-              </div>
+              <ProductPrice
+                price={
+                  quickviewProduct.priceRange
+                    .minVariantPrice
+                }
+                compareAtPrice={
+                  quickviewProduct
+                    .compareAtPriceRange
+                    .minVariantPrice
+                }
+                className="mt-4 flex flex-wrap items-center gap-3"
+                compareAtClassName="text-sm text-neutral-400 line-through"
+                priceClassName="text-base font-semibold text-neutral-900"
+                salePriceClassName="text-base font-semibold text-red-700"
+              />
 
               <div className="my-7 h-px w-full bg-neutral-200" />
 
@@ -823,5 +838,44 @@ export default function Newarrivals() {
         </div>
       )}
     </section>
+  );
+}
+
+function NewarrivalsFallback() {
+  return (
+    <section className="w-full bg-white py-12 text-black sm:py-16">
+      <div className="mx-auto max-w-[1600px] px-4 sm:px-8 lg:px-10">
+        <div className="mb-7 border-b border-neutral-200 pb-5">
+          <div className="h-2 w-40 animate-pulse bg-neutral-200" />
+          <div className="mt-4 h-7 w-48 animate-pulse bg-neutral-200" />
+        </div>
+
+        <div className="grid grid-cols-2 gap-x-3 gap-y-9 sm:grid-cols-3 sm:gap-x-4 lg:grid-cols-4 xl:grid-cols-6">
+          {Array.from({ length: 12 }).map(
+            (_, index) => (
+              <div
+                key={index}
+                className="min-w-0 animate-pulse"
+              >
+                <div className="aspect-[3/4] w-full bg-[#f4f3f0]" />
+                <div className="mt-4 h-2 w-1/3 bg-neutral-200" />
+                <div className="mt-3 h-3 w-4/5 bg-neutral-200" />
+                <div className="mt-3 h-3 w-1/2 bg-neutral-200" />
+              </div>
+            ),
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export default function Newarrivals(
+  props: NewarrivalsProps,
+) {
+  return (
+    <Suspense fallback={<NewarrivalsFallback />}>
+      <NewarrivalsContent {...props} />
+    </Suspense>
   );
 }

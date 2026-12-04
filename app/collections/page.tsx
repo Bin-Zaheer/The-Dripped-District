@@ -5,22 +5,29 @@ import { getShopifyCollectionIndex } from "@/lib/shopify";
 
 export const metadata: Metadata = {
   title: "All Collections | The Dripped District",
-  description: "Explore all available collections from The Dripped District.",
+  description:
+    "Explore all available collections from The Dripped District.",
 };
 
-
 export default async function CollectionsIndexPage() {
-  let collections: Awaited<ReturnType<typeof getShopifyCollectionIndex>>["collections"] = [];
+  let collections: Awaited<
+    ReturnType<typeof getShopifyCollectionIndex>
+  >["collections"] = [];
   let loadError: string | null = null;
 
   try {
-    const result = await getShopifyCollectionIndex(250);
+    const result =
+      await getShopifyCollectionIndex(250);
     collections = result.collections;
   } catch (error) {
-    console.error("Could not load Shopify collections index:", error);
-    loadError = error instanceof Error
-      ? error.message
-      : "Shopify collections could not be loaded.";
+    console.error(
+      "Could not load Shopify collections index:",
+      error,
+    );
+    loadError =
+      error instanceof Error
+        ? error.message
+        : "Shopify collections could not be loaded.";
   }
 
   return (
@@ -33,11 +40,15 @@ export default async function CollectionsIndexPage() {
           <div className="mt-5 flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
             <div>
               <h1 className="max-w-4xl text-[clamp(42px,8vw,88px)] font-black uppercase leading-[0.86] tracking-[-0.085em]">
-                SHOP BY<br />COLLECTION.
+                SHOP BY
+                <br />
+                COLLECTION.
               </h1>
               <p className="mt-6 max-w-xl text-[12px] leading-6 text-white/55 sm:text-[13px]">
-                Explore the collections available from The Dripped District.
-                Choose a collection to discover its latest pieces.
+                Explore the collections available
+                from The Dripped District. Choose
+                a collection to discover its
+                latest pieces.
               </p>
             </div>
             <Link
@@ -57,7 +68,9 @@ export default async function CollectionsIndexPage() {
               THE SHOP / ALL COLLECTIONS
             </p>
             <h2 className="mt-2 text-2xl font-black uppercase tracking-[-0.06em] sm:text-3xl">
-              {loadError ? "COLLECTIONS" : `${collections.length} COLLECTIONS`}
+              {loadError
+                ? "COLLECTIONS"
+                : `COLLECTIONS`}
             </h2>
           </div>
           <span className="text-right text-[8px] font-bold uppercase tracking-[0.14em] text-black/40">
@@ -71,10 +84,14 @@ export default async function CollectionsIndexPage() {
               Collections unavailable
             </h3>
             <p className="mx-auto mt-3 max-w-xl text-xs leading-6 text-black/55">
-              We could not load the collections from Shopify. Check the server terminal
-              for the Shopify API error, then refresh this page.
+              We could not load the collections
+              from Shopify. Check the server
+              terminal for the Shopify API error,
+              then refresh this page.
             </p>
-            <p className="mt-3 break-words text-[10px] text-black/40">{loadError}</p>
+            <p className="mt-3 break-words text-[10px] text-black/40">
+              {loadError}
+            </p>
             <Link
               href="/collections"
               className="mt-6 inline-flex h-11 items-center justify-center bg-black px-6 text-[9px] font-black uppercase tracking-[0.16em] text-white transition-colors hover:bg-white hover:text-black hover:outline hover:outline-1 hover:outline-black"
@@ -94,7 +111,11 @@ export default async function CollectionsIndexPage() {
                   {collection.image?.url ? (
                     <img
                       src={collection.image.url}
-                      alt={collection.image.altText || collection.title}
+                      alt={
+                        collection.image
+                          .altText ||
+                        collection.title
+                      }
                       loading="lazy"
                       className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
                     />
@@ -133,11 +154,15 @@ export default async function CollectionsIndexPage() {
               No published collections
             </p>
             <p className="mt-3 text-sm font-semibold">
-              No collections were returned by Shopify for this storefront.
+              No collections were returned by
+              Shopify for this storefront.
             </p>
             <p className="mx-auto mt-2 max-w-xl text-xs leading-6 text-black/50">
-              Make sure your collections are published to the Headless storefront sales channel
-              and that your Storefront API token has product-listing read access.
+              Make sure your collections are
+              published to the Headless storefront
+              sales channel and that your
+              Storefront API token has
+              product-listing read access.
             </p>
           </div>
         )}
