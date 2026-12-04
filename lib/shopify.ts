@@ -2431,7 +2431,19 @@ type ShopifySitemapProductsResponse = {
 };
 
 type ShopifySitemapCollectionsResponse = {
-  collections: ShopifySitemapConnection;
+  collections: {
+    nodes: Array<
+      ShopifySitemapEntry & {
+        products: {
+          nodes: Array<{
+            id: string;
+          }>;
+        };
+      }
+    >;
+
+    pageInfo: ShopifySitemapPageInfo;
+  };
 };
 
 type ShopifySitemapVariables = {
@@ -2478,6 +2490,12 @@ const SHOPIFY_SITEMAP_COLLECTIONS_QUERY = /* GraphQL */ `
       nodes {
         handle
         updatedAt
+
+        products(first: 1) {
+          nodes {
+            id
+          }
+        }
       }
       pageInfo {
         hasNextPage
@@ -2566,8 +2584,17 @@ export async function getAllShopifySitemapCollections(): Promise<
         variables,
       );
 
+    const nonEmptyCollections =
+      data.collections.nodes.filter(
+        (collection) =>
+          collection.products.nodes.length > 0,
+      );
+
     allCollections.push(
-      ...data.collections.nodes,
+      ...nonEmptyCollections.map(
+        ({ products, ...collection }) =>
+          collection,
+      ),
     );
 
     const nextCursor: string | null =

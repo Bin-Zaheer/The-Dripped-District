@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { unstable_rethrow } from "next/navigation";
+import ProductJsonLd from "@/components/seo/ProductJsonLd";
+import { SITE_URL, SITE_NAME } from "@/lib/site";
 
 import PremiumProductPage from "@/components/premium-product-page";
 import {
@@ -15,12 +17,12 @@ type ProductRouteProps = {
   params: Promise<{ handle: string }>;
 };
 
-const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  "https://thedrippeddistrict.com"
-)
-  .trim()
-  .replace(/\/+$/, "");
+// const SITE_URL = (
+//   process.env.NEXT_PUBLIC_SITE_URL ||
+//   "https://thedrippeddistrict.com"
+// )
+//   .trim()
+//   .replace(/\/+$/, "");
 
 function stripHtml(value: string) {
   return value
@@ -418,9 +420,30 @@ function buildBreadcrumbStructuredData(
   };
 }
 
+type Props = {
+  params: Promise<{ handle: string }>;
+};
+
+function cleanDescription(value: string) {
+  return value
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 160);
+}
+
+function cleanTitle(value: string) {
+  return value
+    .replace(
+      /\s*(?:\||–|-)\s*The Dripped District\s*$/i,
+      "",
+    )
+    .trim();
+}
+
 export async function generateMetadata({
   params,
-}: ProductRouteProps): Promise<Metadata> {
+}: Props): Promise<Metadata> {
   const { handle } = await params;
 
   const product =
@@ -428,8 +451,8 @@ export async function generateMetadata({
 
   if (!product) {
     return {
-      title:
-        "Product Not Found | The Dripped District",
+      title: "Product Not Found",
+
       robots: {
         index: false,
         follow: false,
@@ -437,30 +460,23 @@ export async function generateMetadata({
     };
   }
 
-  const title =
-    product.seo?.title?.trim() ||
-    `${product.title} | The Dripped District`;
-
-  const suppliedDescription =
-    product.seo?.description?.trim() ||
-    product.description?.trim();
-
-  const fallbackDescription =
-    `Discover ${product.title} at The Dripped District. ` +
-    "View product details, current price and available options.";
-
-  const description = truncateDescription(
-    suppliedDescription || fallbackDescription,
+  const title = cleanTitle(
+    product.seo?.title?.trim() || product.title,
   );
 
-  const canonicalUrl = `${SITE_URL}/products/${encodeURIComponent(handle)}`;
+  const description = cleanDescription(
+    product.seo?.description ||
+      product.description ||
+      `Explore ${product.title} at ${SITE_NAME}.`,
+  );
+
+  const canonicalUrl = `${SITE_URL}/products/${encodeURIComponent(product.handle)}`;
 
   const image = product.featuredImage;
 
-  const imageAlt = productImageAlt(product);
-
   return {
     title,
+
     description,
 
     alternates: {
@@ -470,19 +486,21 @@ export async function generateMetadata({
     openGraph: {
       title,
       description,
-      siteName: "THE DRIPPED DISTRICT",
+      siteName: SITE_NAME,
       type: "website",
       url: canonicalUrl,
 
-      ...(image && {
-        images: [
-          {
-            url: image.url,
-            alt:
-              image.altText?.trim() || imageAlt,
-          },
-        ],
-      }),
+      ...(image
+        ? {
+            images: [
+              {
+                url: image.url,
+                alt:
+                  image.altText || product.title,
+              },
+            ],
+          }
+        : {}),
     },
 
     twitter: {
@@ -493,13 +511,10 @@ export async function generateMetadata({
       title,
       description,
 
-      ...(image && {
-        images: [image.url],
-      }),
+      ...(image ? { images: [image.url] } : {}),
     },
   };
 }
-
 export default function ProductRoute({
   params,
 }: ProductRouteProps) {
@@ -565,6 +580,7 @@ async function ProductRouteContent({
           ).replace(/</g, "\\u003c"),
         }}
       />
+      <ProductJsonLd product={product} />
 
       <PremiumProductPage
         key={product.id}

@@ -3,6 +3,16 @@ import { ArrowUpRight } from "lucide-react";
 import { searchShopifyProducts } from "@/lib/shopify";
 import { Suspense } from "react";
 import { unstable_rethrow } from "next/navigation";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Search | The Dripped District",
+
+  robots: {
+    index: false,
+    follow: true,
+  },
+};
 
 type SearchPageProps = {
   searchParams: Promise<{

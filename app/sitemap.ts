@@ -1,4 +1,3 @@
-
 import type { MetadataRoute } from "next";
 
 import {
@@ -54,7 +53,8 @@ const STATIC_PUBLIC_PATHS = [
   //   "/brands/stussy",
 
   // Clothing
-  "/collections",
+  // "/collections",
+  "/collections/all",
   "/collections/hoodies-sweaters",
   "/collections/t-shirts-polos",
   "/collections/jackets",
@@ -81,7 +81,7 @@ const STATIC_PUBLIC_PATHS = [
 
   // Other pages
   "/accessories",
-  "/latest-arrivals",
+  // "/latest-arrivals",
   //   "/features",
   //   "/preloved",
   //   "/sell-with-us",
@@ -91,7 +91,7 @@ const STATIC_PUBLIC_PATHS = [
   "/policies/privacy-policy",
   //   "/policies/shipping-policy",
   "/policies/refund-policy",
-  //   "/policies/terms-of-service",
+    "/policies/terms-of-service",
 ] as const;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -118,12 +118,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   // 2. Fetch all Shopify products, collections and published SEO pages
-  const [productsResult, collectionsResult, seoPagesResult] =
-    await Promise.allSettled([
-      getAllShopifySitemapProducts(),
-      getAllShopifySitemapCollections(),
-      getPublishedSeoLandingPages(),
-    ]);
+  const [
+    productsResult,
+    collectionsResult,
+    seoPagesResult,
+  ] = await Promise.allSettled([
+    getAllShopifySitemapProducts(),
+    getAllShopifySitemapCollections(),
+    getPublishedSeoLandingPages(),
+  ]);
 
   // 3. Add every product URL
   if (productsResult.status === "fulfilled") {
