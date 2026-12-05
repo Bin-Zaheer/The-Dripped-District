@@ -41,7 +41,7 @@ type ShopifyListingProduct = {
   handle: string;
   title: string;
   vendor: string;
-  productType?: string;
+  productType: string;
   tags: string[];
   availableForSale: boolean;
   featuredImage: ShopifyImage | null;
