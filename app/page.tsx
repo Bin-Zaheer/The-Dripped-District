@@ -46,23 +46,12 @@ export const metadata: Metadata = {
 };
 
 export default async function Home() {
-  let homepageInitialPage = null;
+  let homepageInitialPage: ShopifyListingPage | null =
+    null;
 
   try {
-    const data =
+    homepageInitialPage =
       await getHomepageShopifyProductListing();
-    if (data) {
-      homepageInitialPage = {
-        ...data,
-        products: data.products.map(
-          (product) => ({
-            ...product,
-            productType:
-              product.productType ?? "",
-          }),
-        ),
-      };
-    }
   } catch (error) {
     console.error(
       "Homepage Shopify products failed:",
