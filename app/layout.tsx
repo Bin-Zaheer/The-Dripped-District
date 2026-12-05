@@ -84,7 +84,14 @@ export const metadata: Metadata = {
   },
 
   icons: {
-    icon: "/favicon.ico",
+    icon: [
+      { url: "/favicon.ico" },
+      {
+        url: "/icon.png",
+        type: "image/png",
+        sizes: "144x144",
+      }, // agar aap ki icon.png 96x96 hai
+    ],
     apple: "/apple-icon.png",
   },
 };
