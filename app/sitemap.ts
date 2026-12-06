@@ -76,8 +76,8 @@ const STATIC_PUBLIC_PATHS = [
   //   "/footwear/kids",
 
   // Other pages
-  "/accessories",
-  // "/latest-arrivals",
+  // "/accessories",
+  "/latest-arrivals",
   //   "/features",
   //   "/preloved",
   //   "/sell-with-us",
