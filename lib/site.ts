@@ -1,6 +1,6 @@
 export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL ||
-  "https://thedrippeddistrict.com"
+  "https://www.thedrippeddistrict.com"
 ).replace(/\/+$/, "");
 
 export const SITE_NAME = "The Dripped District";

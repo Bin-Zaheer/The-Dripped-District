@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/site";
 
 import {
   getAllShopifySitemapProducts,
@@ -18,11 +19,6 @@ import { getPublishedSeoLandingPages } from "@/lib/seo/storage";
   Add your actual live website domain in .env.local
   and your hosting provider's environment variables.
 */
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL?.replace(
-    /\/+$/,
-    "",
-  );
 
 /*
   Public website routes.
@@ -91,17 +87,11 @@ const STATIC_PUBLIC_PATHS = [
   "/policies/privacy-policy",
   //   "/policies/shipping-policy",
   "/policies/refund-policy",
-    "/policies/terms-of-service",
+  "/policies/terms-of-service",
 ] as const;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();
-
-  if (!SITE_URL) {
-    throw new Error(
-      "NEXT_PUBLIC_SITE_URL is missing. Add your live website URL to the environment variables.",
-    );
-  }
 
   const sitemapEntries = new Map<
     string,
