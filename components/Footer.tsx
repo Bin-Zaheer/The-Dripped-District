@@ -523,6 +523,88 @@ export default function Footer({
             DRIPPED.
           </p>
         </div>
+        <div className="flex flex-wrap items-center gap-2 py-4">
+          <span className="inline-flex items-center justify-center w-11 h-7 rounded bg-[#1434CB] text-white font-extrabold italic text-[11px] tracking-tighter border border-black/10">
+            VISA
+          </span>
+
+          <span className="inline-flex items-center justify-center w-11 h-7 rounded bg-[#252525] border border-black/10">
+            <svg
+              className="w-6 h-4"
+              viewBox="0 0 36 24"
+              fill="none"
+            >
+              <circle
+                cx="13"
+                cy="12"
+                r="7.5"
+                fill="#EB001B"
+              />
+              <circle
+                cx="23"
+                cy="12"
+                r="7.5"
+                fill="#F79E1B"
+                fill-opacity="0.9"
+              />
+            </svg>
+          </span>
+
+          <span className="inline-flex items-center justify-center w-11 h-7 rounded bg-white border border-neutral-200">
+            <svg
+              className="w-6 h-4"
+              viewBox="0 0 36 24"
+              fill="none"
+            >
+              <circle
+                cx="13"
+                cy="12"
+                r="7.5"
+                fill="#EB001B"
+              />
+              <circle
+                cx="23"
+                cy="12"
+                r="7.5"
+                fill="#00A2E5"
+                fill-opacity="0.9"
+              />
+            </svg>
+          </span>
+
+          <span className="inline-flex flex-col items-center justify-center w-11 h-7 rounded bg-[#006FCF] text-white font-black text-[8px] leading-[1.05] tracking-tight border border-black/10">
+            <span>AM</span>
+            <span>EX</span>
+          </span>
+
+          <span className="inline-flex items-center justify-center w-11 h-7 rounded bg-white text-black font-semibold text-[10px] tracking-tight border border-neutral-300">
+             Pay
+          </span>
+
+          <span className="inline-flex items-center justify-center w-11 h-7 rounded bg-white text-neutral-700 font-semibold text-[10px] tracking-tight border border-neutral-200">
+            <span className="text-[#4285F4] font-bold mr-0.5">
+              G
+            </span>
+            Pay
+          </span>
+
+          <span className="inline-flex items-center justify-center w-11 h-7 rounded bg-white font-extrabold italic text-[9.5px] tracking-tight border border-neutral-200">
+            <span className="text-[#003087]">
+              Pay
+            </span>
+            <span className="text-[#0079C1]">
+              Pal
+            </span>
+          </span>
+
+          <span className="inline-flex items-center justify-center w-11 h-7 rounded bg-[#FFB3C7] text-black font-extrabold text-[9.5px] tracking-tight border border-black/5">
+            Klarna.
+          </span>
+
+          <span className="inline-flex items-center justify-center w-11 h-7 rounded bg-[#5A31F4] text-white font-bold text-[10px] tracking-tight border border-black/10">
+            shop
+          </span>
+        </div>
 
         {/* Bottom bar */}
         <div className="flex flex-col gap-5 border-t border-white/10 py-7 sm:flex-row sm:items-center sm:justify-between">

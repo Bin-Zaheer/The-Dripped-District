@@ -114,14 +114,6 @@ export default function RootLayout({
 
             {children}
 
-            <Footer
-              brandName="THE DRIPPED DISTRICT"
-              instagramUrl="https://www.instagram.com/thedrippeddistrict1/"
-              facebookUrl="https://www.snapchat.com/t/EG6zzIWB"
-              youtubeUrl="https://www.tiktok.com/@the.dripped.district?_r=1&_t=ZN-96nI2xoyLgs"
-              contactEmail="thedrippeddistrict@gmail.com"
-              whatsappGroupUrl="https://chat.whatsapp.com/KI0hjMJz0IrGChM5Pu8Ow8"
-            />
             <section className="w-full bg-white border-t border-b border-neutral-200 py-8 px-4 sm:px-8 lg:px-12 mt-20">
               <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-10">
                 <div className="flex items-start gap-4">
@@ -152,36 +144,7 @@ export default function RootLayout({
                   </div>
                 </div>
 
-                <div className="flex items-start gap-4">
-                  {/* <div className="shrink-0 text-neutral-900 mt-0.5">
-              <svg
-                className="w-7 h-7"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.3"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d="M6 7h12l1 13H5L6 7z" />
-                <path d="M9 7V5a3 3 0 0 1 6 0v2" />
-                <path
-                  d="M14.5 14.5l4.5 2-2 1 1 2.5-1.5.7-1-2.5-1.5 1.3.5-5z"
-                  fill="white"
-                />
-              </svg>
-            </div> */}
-                  {/* <div>
-              <h3 className="text-[11px] font-bold tracking-[0.08em] uppercase text-neutral-900 leading-snug">
-                CLICK AND COLLECT AVAILABLE
-              </h3>
-              <p className="mt-1 text-[11.5px] leading-[1.55] text-neutral-500 font-normal">
-                Don't want delivery? We can have
-                your order ready for collection
-                within minutes.
-              </p>
-            </div> */}
-                </div>
+                <div className="flex items-start gap-4"></div>
 
                 <div className="flex items-start gap-4">
                   <div className="shrink-0 text-neutral-900 mt-0.5">
@@ -213,6 +176,14 @@ export default function RootLayout({
                 </div>
               </div>
             </section>
+            <Footer
+              brandName="THE DRIPPED DISTRICT"
+              instagramUrl="https://www.instagram.com/thedrippeddistrict1/"
+              facebookUrl="https://www.snapchat.com/t/EG6zzIWB"
+              youtubeUrl="https://www.tiktok.com/@the.dripped.district?_r=1&_t=ZN-96nI2xoyLgs"
+              contactEmail="thedrippeddistrict@gmail.com"
+              whatsappGroupUrl="https://chat.whatsapp.com/KI0hjMJz0IrGChM5Pu8Ow8"
+            />
           </ShopifyCartProvider>
         </Providers>
       </body>
