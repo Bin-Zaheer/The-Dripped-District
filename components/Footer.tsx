@@ -39,7 +39,7 @@ const shopLinks = [
   },
   {
     label: "New Arrivals",
-    href: "/collections/new-arrivals",
+    href: "/latest-arrivals",
   },
   {
     label: "Clothing",
@@ -83,10 +83,6 @@ const informationLinks = [
     label: "Refund Policy",
     href: "/policies/refund-policy",
   },
-  // {
-  //   label: "Refund Policy",
-  //   href: "/policies/refund-policy",
-  // },
   {
     label: "Shipping Policy",
     href: "/policies/shipping-policy",
@@ -394,37 +390,129 @@ export default function Footer({
         </section>
 
         {/* Contact strip */}
-        <section className="flex flex-col gap-6 border-b border-white/10 py-9 sm:flex-row sm:items-center sm:justify-between">
-          <div>
+        <section className="grid grid-cols-1 gap-9 border-b border-white/10 py-9 lg:grid-cols-12 lg:items-start lg:gap-10">
+          {/* Left: Contact heading */}
+          <div className="lg:col-span-4">
             <p className="text-[9px] font-black uppercase tracking-[0.23em] text-[#e8e8e8]">
               NEED A HAND?
             </p>
+
             <h3 className="mt-2 text-xl font-black uppercase tracking-[-0.045em] sm:text-2xl">
               WE'RE HERE TO HELP.
             </h3>
+
+            <p className="mt-3 max-w-[260px] text-[11px] leading-6 text-white/40">
+              Get in touch with our team for
+              assistance with orders and general
+              enquiries.
+            </p>
           </div>
 
-          <a
-            href={
-              contactEmail
-                ? `mailto:${contactEmail}`
-                : "/contact"
-            }
-            className="group inline-flex min-h-[48px] items-center justify-between gap-8 border border-white/20 px-5 py-3 transition-all duration-300 hover:border-[#e8e8e8] hover:text-[#e8e8e8]"
+          {/* Right: Structured business information */}
+          <div
+            itemScope
+            itemType="https://schema.org/Organization"
+            aria-label="Business contact information"
+            className="lg:col-span-8"
           >
-            <span className="flex items-center gap-3">
-              <Mail size={16} />
-              <span className="text-[9px] font-black uppercase tracking-[0.15em]">
-                {contactEmail ||
-                  "SEND US A MESSAGE"}
-              </span>
-            </span>
-            <ArrowUpRight
-              size={16}
-              className="transition-transform duration-300 group-hover:-translate-y-1 group-hover:translate-x-1"
-            />
-          </a>
+            <div className="mb-6 flex items-center justify-between border-b border-white/10 pb-4">
+              <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-white/40">
+                BUSINESS INFORMATION
+              </p>
+
+              {/* <span className="text-[8px] font-semibold uppercase tracking-[0.15em] text-white/25">
+                THE DRIPPED DISTRICT
+              </span> */}
+            </div>
+
+            <div className="grid grid-cols-1 gap-7 sm:grid-cols-2 xl:grid-cols-3">
+              {/* Business name */}
+              <div className="border-l border-white/15 pl-4">
+                <p className="mb-3 text-[8px] font-bold uppercase tracking-[0.18em] text-white/35">
+                  Business name
+                </p>
+
+                <p
+                  itemProp="name"
+                  className="text-[12px] font-medium tracking-[0.01em] text-white/85"
+                >
+                  The Dripped District
+                </p>
+              </div>
+
+              {/* Business address */}
+              <div
+                itemProp="address"
+                itemScope
+                itemType="https://schema.org/PostalAddress"
+                className="border-l border-white/15 pl-4"
+              >
+                <p className="mb-3 text-[8px] font-bold uppercase tracking-[0.18em] text-white/35">
+                  Business address
+                </p>
+
+                <address className="not-italic text-[11px] font-normal leading-[1.9] text-white/70">
+                  <span itemProp="streetAddress">
+                    338 Easterly Road
+                  </span>
+                  <br />
+
+                  <span itemProp="addressLocality">
+                    Leeds
+                  </span>
+                  {", "}
+                  <span itemProp="postalCode">
+                    LS8 3AT
+                  </span>
+                  <br />
+
+                  <span itemProp="addressCountry">
+                    United Kingdom
+                  </span>
+                </address>
+              </div>
+
+              {/* Contact information */}
+              <div className="border-l border-white/15 pl-4 sm:col-span-2 xl:col-span-1">
+                <p className="mb-3 text-[8px] font-bold uppercase tracking-[0.18em] text-white/35">
+                  Customer support
+                </p>
+
+                <div className="space-y-4">
+                  <div>
+                    <p className="mb-1 text-[8px] uppercase tracking-[0.13em] text-white/30">
+                      Phone
+                    </p>
+
+                    <a
+                      href="tel:+447908109637"
+                      itemProp="telephone"
+                      className="text-[11px] font-medium text-white/75 transition-colors hover:text-white"
+                    >
+                      +44 7908 109637
+                    </a>
+                  </div>
+
+                  <div>
+                    <p className="mb-1 text-[8px] uppercase tracking-[0.13em] text-white/30">
+                      Email
+                    </p>
+
+                    <a
+                      href="mailto:thedrippeddistrict@gmail.com"
+                      itemProp="email"
+                      className="break-all text-[11px] font-medium text-white/75 transition-colors hover:text-white"
+                    >
+                      thedrippeddistrict@gmail.com
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </section>
+
+        {/* Business information */}
 
         {/* Oversized brand watermark */}
         <div className="overflow-hidden py-12 sm:py-16">
