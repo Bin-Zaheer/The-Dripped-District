@@ -338,6 +338,14 @@ export default function PremiumProductPage({
     [product.options],
   );
 
+  const colorOption = visibleOptions.find(
+    (option) =>
+      /colou?r|colourway/i.test(option.name),
+  );
+
+  const sizeOption = visibleOptions.find(
+    (option) => /size/i.test(option.name),
+  );
   // Always keep this variable because the existing
   // selectedVariant and priceVariant logic uses it.
   const firstAvailableVariant =
@@ -378,10 +386,19 @@ export default function PremiumProductPage({
     useRef<HTMLDivElement | null>(null);
 
   const [selectedOptions, setSelectedOptions] =
-    useState<Record<string, string>>(() =>
-      optionsFromVariant(initialVariant),
-    );
+    useState<Record<string, string>>(() => {
+      const options = optionsFromVariant(
+        initialVariant,
+      );
 
+      // By default, do not preselect a size.
+      // An explicitly selected URL variant is preserved.
+      if (!urlVariant && sizeOption) {
+        delete options[sizeOption.name];
+      }
+
+      return options;
+    });
   const [quantity, setQuantity] = useState(1);
 
   const [wishlistValues, setWishlistValues] =
@@ -430,22 +447,29 @@ export default function PremiumProductPage({
   const isAvailable = Boolean(
     selectedVariant?.availableForSale,
   );
+
   const availableStock =
     selectedVariant?.quantityAvailable;
 
+  const hasAllOptionsSelected =
+    visibleOptions.every((option) =>
+      Boolean(selectedOptions[option.name]),
+    );
+
+  const needsSizeSelection = Boolean(
+    sizeOption &&
+    !selectedOptions[sizeOption.name],
+  );
+
+  // Show the quantity warning only when the
+  // selected variant actually has available stock.
   const exceedsAvailableStock =
+    isAvailable &&
     typeof availableStock === "number" &&
+    availableStock > 0 &&
     quantity > availableStock;
   const currentImage =
     gallery[activeImage] ?? null;
-
-  const colorOption = visibleOptions.find(
-    (option) =>
-      /colou?r|colourway/i.test(option.name),
-  );
-  const sizeOption = visibleOptions.find(
-    (option) => /size/i.test(option.name),
-  );
 
   const changeImage = (
     direction: "next" | "previous",
@@ -478,7 +502,6 @@ export default function PremiumProductPage({
   ) => {
     return product.variants.some(
       (variant) =>
-        variant.availableForSale &&
         variant.selectedOptions.some(
           (option) =>
             option.name === optionName &&
@@ -486,10 +509,13 @@ export default function PremiumProductPage({
         ) &&
         variant.selectedOptions.every(
           (option) => {
-            if (option.name === optionName)
+            if (option.name === optionName) {
               return true;
+            }
+
             const currentValue =
               selectedOptions[option.name];
+
             return (
               !currentValue ||
               currentValue === option.value
@@ -498,7 +524,6 @@ export default function PremiumProductPage({
         ),
     );
   };
-
   const updateOption = (
     name: string,
     value: string,
@@ -540,12 +565,10 @@ export default function PremiumProductPage({
         ),
       );
 
-    const nextSelection = matchingVariant
-      ? optionsFromVariant(matchingVariant)
-      : {
-          ...selectedOptions,
-          [name]: value,
-        };
+    const nextSelection = {
+      ...selectedOptions,
+      [name]: value,
+    };
 
     setSelectedOptions(nextSelection);
     setCartError("");
@@ -661,9 +684,15 @@ export default function PremiumProductPage({
   }, [activeImage]);
 
   const addToBag = async () => {
-    if (!selectedVariant) {
+    if (
+      !selectedVariant ||
+      !hasAllOptionsSelected
+    ) {
       setCartError(
-        "Please select all available product options first.",
+        sizeOption &&
+          !selectedOptions[sizeOption.name]
+          ? "Please select a size first."
+          : "Please select all available product options first.",
       );
       return;
     }
@@ -678,6 +707,7 @@ export default function PremiumProductPage({
     if (
       typeof selectedVariant.quantityAvailable ===
         "number" &&
+      selectedVariant.quantityAvailable > 0 &&
       quantity > selectedVariant.quantityAvailable
     ) {
       setCartError(
@@ -996,9 +1026,14 @@ export default function PremiumProductPage({
                 <span
                   className={`h-2 w-2 rounded-full border border-black ${isAvailable ? "bg-black" : "bg-white"}`}
                 />
-                {isAvailable
-                  ? "Available online"
-                  : "Select an available option"}
+                {!hasAllOptionsSelected ||
+                !selectedVariant
+                  ? needsSizeSelection
+                    ? "Select a size"
+                    : "Select options"
+                  : isAvailable
+                    ? "Available online"
+                    : "Currently unavailable"}
               </span>
             </div>
             <h1 className="mt-5 max-w-[620px] text-[clamp(30px,3.4vw,48px)] font-black uppercase leading-[0.96] tracking-[-0.075em]">
@@ -1056,52 +1091,79 @@ export default function PremiumProductPage({
                 key={option.name}
                 className="border-b border-black/15 py-5"
               >
-                <div className="mb-3 flex items-center justify-between gap-3">
-                  <p className="text-[9px] font-black uppercase tracking-[0.19em]">
-                    {option.name}:{" "}
-                    <span className="font-medium text-black/55">
-                      {selectedOptions[
-                        option.name
-                      ] || "Select"}
-                    </span>
-                  </p>
-                  {isSize && (
+                {isSize ? (
+                  <div className="mb-4 flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-3">
+                      {/* <svg
+                        width="21"
+                        height="21"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M12 7a2.5 2.5 0 1 0-2.5-2.5" />
+                        <path d="M12 9v1.5" />
+                        <path d="m12 10.5-9 5.2a1 1 0 0 0 .5 1.8h17a1 1 0 0 0 .5-1.8z" />
+                      </svg> */}
+
+                      {/* <span className="text-[12px] font-medium tracking-[0.015em] text-black/80">
+                        We suggest going a full
+                        size down
+                      </span> */}
+                    </div>
+
                     <button
                       type="button"
                       onClick={() =>
                         setSizeGuideOpen(true)
                       }
-                      className="inline-flex items-center gap-1.5 text-[8px] font-bold uppercase tracking-[0.14em] text-black/55 transition-colors hover:text-black"
+                      className="shrink-0 text-[8px] font-bold uppercase tracking-wider underline underline-offset-4"
                     >
-                      <Ruler size={12} /> Size
-                      guide{" "}
-                      <ArrowUpRight size={11} />
+                      Size guide
                     </button>
-                  )}
-                </div>
+                  </div>
+                ) : (
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <p className="text-[9px] font-black uppercase tracking-[0.19em]">
+                      {option.name}:{" "}
+                      <span className="font-medium text-black/55">
+                        {selectedOptions[
+                          option.name
+                        ] || "Select"}
+                      </span>
+                    </p>
+                  </div>
+                )}
 
                 {isSize ? (
-                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                  <div className="flex flex-wrap gap-3">
                     {option.values.map(
                       (value) => {
                         const selected =
                           selectedOptions[
                             option.name
                           ] === value;
+
                         const available =
                           optionValueAvailable(
                             option.name,
                             value,
                           );
+
                         const wishKey = `${option.name}:${value}`;
                         const wished =
                           wishlistValues.includes(
                             wishKey,
                           );
+
                         return (
                           <div
                             key={value}
-                            className={`relative flex min-h-[46px] border transition-colors ${selected ? "border-black bg-black text-white" : "border-black/20 bg-white text-black hover:border-black"} ${!available ? "opacity-45" : ""}`}
+                            className="group relative h-[53px] w-[132px]"
                           >
                             <button
                               type="button"
@@ -1117,18 +1179,58 @@ export default function PremiumProductPage({
                               aria-pressed={
                                 selected
                               }
-                              className="min-w-0 flex-1 px-2 text-[11px] font-bold tracking-[0.08em] disabled:cursor-not-allowed"
+                              className={`
+    relative flex h-full w-full
+    items-center justify-center
+    border transition-all duration-200
+    ${
+      selected
+        ? "border-black bg-black"
+        : "border-[#DEDEDE] bg-white hover:border-black"
+    }
+    ${!available ? "opacity-40" : ""}
+  `}
                             >
+                              {/* Small rocket icon */}
+                              <svg
+                                className={`absolute left-[6px] top-[5px] ${
+                                  selected
+                                    ? "text-white/60"
+                                    : "text-[#777777]"
+                                }`}
+                                width="14"
+                                height="14"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.3"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                              >
+                                <path d="M14 4c3-2 6-2 6-2s0 3-2 6l-8 8-4-4z" />
+                                <path d="m6 12-3 1-1 4 5-2" />
+                                <path d="m12 18-1 3-4 1 2-5" />
+                                <circle
+                                  cx="16"
+                                  cy="6"
+                                  r="1"
+                                />
+                              </svg>
+
+                              {/* Size text */}
                               <span
-                                className={
-                                  !available
-                                    ? "line-through"
-                                    : ""
-                                }
+                                className={`text-[13px] font-medium tracking-[0.01em] ${
+                                  selected
+                                    ? "text-white"
+                                    : "text-[#171717]"
+                                }`}
                               >
                                 {value}
                               </span>
                             </button>
+
+                            {/* Existing wishlist functionality, kept subtle */}
                             <button
                               type="button"
                               onClick={() =>
@@ -1141,10 +1243,11 @@ export default function PremiumProductPage({
                               aria-pressed={
                                 wished
                               }
-                              className={`flex w-8 shrink-0 items-center justify-center border-l ${selected ? "border-white/20" : "border-black/10"} transition-colors hover:bg-white hover:text-black`}
+                              className="absolute right-1.5 top-1.5 z-10 flex h-4 w-4 items-center justify-center text-black/25 transition-colors hover:text-black/70"
                             >
                               <Heart
-                                size={12}
+                                size={10}
+                                strokeWidth={1.4}
                                 className={
                                   wished
                                     ? "fill-current"
@@ -1158,7 +1261,8 @@ export default function PremiumProductPage({
                     )}
                   </div>
                 ) : isColour ? (
-                  <div className="flex flex-wrap gap-4">
+                  /* PREMIUM COLOUR SWATCH COLLECTION */
+                  <div className="flex flex-wrap items-start gap-x-6 gap-y-5">
                     {option.values.map(
                       (value) => {
                         const selected =
@@ -1191,42 +1295,47 @@ export default function PremiumProductPage({
                               selected
                             }
                             title={value}
-                            className="group flex min-w-[76px] flex-col items-center gap-2.5"
+                            className="group flex w-[58px] flex-col items-center gap-2.5"
                           >
-                            {/* Colour swatch */}
                             <span
-                              className={`relative flex h-[58px] w-[58px] items-center justify-center rounded-full border transition-all duration-300 ${
-                                selected
-                                  ? "border-black p-[3px] shadow-[0_0_0_1px_white,0_0_0_2px_black]"
-                                  : "border-black/15 p-[3px] group-hover:border-black/50"
-                              } ${
-                                !available
-                                  ? "opacity-40"
-                                  : ""
-                              }`}
+                              className={`
+              relative flex h-[43px] w-[43px]
+              items-center justify-center
+              border bg-white p-[3px]
+              transition-all duration-300
+              ${
+                selected
+                  ? "border-black outline outline-1 outline-offset-[3px] outline-black"
+                  : "border-black/15 group-hover:border-black"
+              }
+            `}
                             >
                               <span
                                 aria-hidden="true"
-                                className="h-full w-full rounded-full border border-black/10"
+                                className="h-full w-full border border-black/10"
                                 style={getColorSwatchStyle(
                                   value,
                                 )}
                               />
 
-                              {!available && (
-                                <span className="absolute inset-0 flex items-center justify-center">
-                                  <span className="h-px w-12 rotate-[-45deg] bg-black/70" />
+                              {selected && (
+                                <span className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center bg-black text-[9px] text-white">
+                                  ✓
                                 </span>
                               )}
                             </span>
 
-                            {/* Colour name */}
                             <span
-                              className={`max-w-[90px] text-center text-[9px] font-bold uppercase tracking-[0.1em] transition-colors ${
-                                selected
-                                  ? "text-black"
-                                  : "text-black/45 group-hover:text-black"
-                              }`}
+                              className={`
+              w-full truncate text-center
+              text-[8px] font-bold uppercase
+              tracking-[0.08em] transition-colors
+              ${
+                selected
+                  ? "text-black"
+                  : "text-black/40 group-hover:text-black"
+              }
+            `}
                             >
                               {value}
                             </span>
@@ -1243,11 +1352,13 @@ export default function PremiumProductPage({
                           selectedOptions[
                             option.name
                           ] === value;
+
                         const available =
                           optionValueAvailable(
                             option.name,
                             value,
                           );
+
                         return (
                           <button
                             key={value}
@@ -1271,7 +1382,16 @@ export default function PremiumProductPage({
                             aria-pressed={
                               selected
                             }
-                            className={`min-h-10 border px-4 text-[9px] font-bold uppercase tracking-[0.12em] transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${selected ? "border-black bg-black text-white" : "border-black/20 bg-white text-black hover:border-black"}`}
+                            className={`
+            min-h-10 border px-4
+            text-[9px] font-bold uppercase
+            tracking-[0.12em] transition-colors
+            ${
+              selected
+                ? "border-black bg-black text-white"
+                : "border-black/20 bg-white text-black hover:border-black"
+            }
+          `}
                           >
                             {value}
                           </button>
@@ -1280,6 +1400,7 @@ export default function PremiumProductPage({
                     )}
                   </div>
                 )}
+
                 {isSize && (
                   <p className="mt-3 text-[9px] text-black/50">
                     Can&apos;t find your size?{" "}
@@ -1302,7 +1423,11 @@ export default function PremiumProductPage({
             </p>
           )}
 
-          {!isAvailable && (
+          {(!product.variants.some(
+            (variant) => variant.availableForSale,
+          ) ||
+            (selectedVariant &&
+              !isAvailable)) && (
             <a
               href={`https://wa.me/447908109637?text=${encodeURIComponent(
                 whatsappMessage,
@@ -1354,6 +1479,8 @@ export default function PremiumProductPage({
               onClick={addToBag}
               disabled={
                 adding ||
+                !hasAllOptionsSelected ||
+                !selectedVariant ||
                 !isAvailable ||
                 exceedsAvailableStock
               }
@@ -1362,9 +1489,14 @@ export default function PremiumProductPage({
               <span className="text-[9px] font-black uppercase tracking-[0.18em]">
                 {adding
                   ? "Adding to bag…"
-                  : isAvailable
-                    ? "Add to bag"
-                    : "Unavailable"}
+                  : !hasAllOptionsSelected ||
+                      !selectedVariant
+                    ? needsSizeSelection
+                      ? "Select the size"
+                      : "Select options"
+                    : isAvailable
+                      ? "Add to bag"
+                      : "Unavailable"}
               </span>
 
               <span className="flex h-8 w-8 items-center justify-center rounded-full border border-current transition-transform group-hover:translate-x-1">
@@ -1375,17 +1507,39 @@ export default function PremiumProductPage({
           {exceedsAvailableStock &&
             typeof availableStock ===
               "number" && (
-              <p
-                role="alert"
-                className="mt-3 border border-red-200 bg-red-50 px-3 py-3 text-[10px] font-semibold text-red-700"
-              >
-                Only {availableStock}{" "}
-                {availableStock === 1
-                  ? "item"
-                  : "items"}{" "}
-                currently available. Please reduce
-                your quantity.
-              </p>
+              <div className="mt-3 border border-red-200 bg-red-50 px-3 py-3">
+                <p
+                  role="alert"
+                  className="text-[10px] font-semibold text-red-700"
+                >
+                  Only {availableStock}{" "}
+                  {availableStock === 1
+                    ? "item"
+                    : "items"}{" "}
+                  currently available.
+                </p>
+
+                <p className="mt-1 text-[10px] text-black/65">
+                  Need more? Contact us on
+                  WhatsApp and we'll provide you.
+                </p>
+
+                <a
+                  href={`https://wa.me/447908109637?text=${encodeURIComponent(
+                    `Hi, I'm interested in ordering ${quantity} units of ${product.title}` +
+                      (selectedOptionsMessage
+                        ? ` (${selectedOptionsMessage})`
+                        : "") +
+                      `. Your website shows only ${availableStock} available. Could you help me source the additional quantity?`,
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-3 inline-flex min-h-[38px] items-center justify-center gap-2 bg-black px-4 py-2 text-[9px] font-bold uppercase tracking-[0.12em] text-white transition-colors hover:bg-[#25D366]"
+                >
+                  <FaWhatsapp size={15} />
+                  Need More? WhatsApp Us
+                </a>
+              </div>
             )}
 
           {cartError && (

@@ -83,6 +83,14 @@ const informationLinks = [
     label: "Refund Policy",
     href: "/policies/refund-policy",
   },
+  // {
+  //   label: "Refund Policy",
+  //   href: "/policies/refund-policy",
+  // },
+  {
+    label: "Shipping Policy",
+    href: "/policies/shipping-policy",
+  },
 ];
 
 function FooterLink({
