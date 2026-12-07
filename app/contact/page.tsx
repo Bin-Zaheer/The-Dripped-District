@@ -4,9 +4,10 @@ import {
   MessageCircle,
 } from "lucide-react";
 
-const CONTACT_EMAIL = "YOUR_EMAIL_ADDRESS";
+const CONTACT_EMAIL =
+  "thedrippeddistrict@gmail.com";
 const WHATSAPP_GROUP_URL =
-  "YOUR_WHATSAPP_GROUP_INVITE_LINK";
+  "https://chat.whatsapp.com/KI0hjMJz0IrGChM5Pu8Ow8";
 
 export default function ContactPage() {
   return (
