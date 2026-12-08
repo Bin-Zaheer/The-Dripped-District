@@ -133,13 +133,17 @@ export default function RootLayout({
                   </div>
                   <div>
                     <h3 className="text-[11px] font-bold tracking-[0.08em] uppercase text-neutral-900 leading-snug">
-                      AUTHENTICITY GUARANTEED
+                      A CONSIDERED COLLECTION
                     </h3>
                     <p className="mt-1 text-[11.5px] leading-[1.55] text-neutral-500 font-normal">
-                      All our products are
-                      rigorously authenticated by
-                      our expert team, so shop
-                      with confidence today
+                      Discover a carefully
+                      selected range of
+                      streetwear, trainers,
+                      clothing and accessories
+                      from recognised brands.
+                      Explore pieces for your
+                      individual style and
+                      everyday rotation.
                     </p>
                   </div>
                 </div>
@@ -165,10 +169,17 @@ export default function RootLayout({
                   </div>
                   <div>
                     <h3 className="text-[11px] font-bold tracking-[0.08em] uppercase text-neutral-900 leading-snug">
-                      EASY RETURNS
+                      CLEAR RETURNS. CUSTOMER
+                      SUPPORT.
                     </h3>
                     <p className="mt-1 text-[11.5px] leading-[1.55] text-neutral-500 font-normal">
-                      Eligible items can be returned in accordance with our Returns & Refunds Policy.
+                      Need help with a return or
+                      refund? Explore our Returns
+                      & Refunds Policy for
+                      information about
+                      eligibility, cancellation
+                      rights and how to make a
+                      return request.
                     </p>
                   </div>
                 </div>

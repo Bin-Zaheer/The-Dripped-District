@@ -57,8 +57,8 @@ const shopLinks = [
 
 const supportLinks = [
   { label: "Contact Us", href: "/contact" },
-  { label: "FAQs", href: "" },
-  { label: "Delivery", href: "" },
+  // { label: "FAQs", href: "" },
+  // { label: "Delivery", href: "" },
   {
     label: "Returns & Exchanges",
     href: "/policies/refund-policy",
