@@ -168,9 +168,7 @@ export default function RootLayout({
                       EASY RETURNS
                     </h3>
                     <p className="mt-1 text-[11.5px] leading-[1.55] text-neutral-500 font-normal">
-                      Don't stress, all orders can
-                      be returned via our quick
-                      and easy process
+                      Eligible items can be returned in accordance with our Returns & Refunds Policy.
                     </p>
                   </div>
                 </div>

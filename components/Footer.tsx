@@ -61,16 +61,16 @@ const supportLinks = [
   { label: "Delivery", href: "" },
   {
     label: "Returns & Exchanges",
-    href: "/",
+    href: "/policies/refund-policy",
   },
-  {
-    label: "Size Guide",
-    href: "/",
-  },
+  // {
+  //   label: "Size Guide",
+  //   href: "/",
+  // },
 ];
 
 const informationLinks = [
-  { label: "Our Story", href: "/" },
+  { label: "Our Story", href: "/ourstory" },
   {
     label: "Privacy Policy",
     href: "/policies/privacy-policy",
