@@ -133,17 +133,12 @@ export default function RootLayout({
                   </div>
                   <div>
                     <h3 className="text-[11px] font-bold tracking-[0.08em] uppercase text-neutral-900 leading-snug">
-                      A CONSIDERED COLLECTION
+                      Authenticity Guaranteed 
                     </h3>
                     <p className="mt-1 text-[11.5px] leading-[1.55] text-neutral-500 font-normal">
-                      Discover a carefully
-                      selected range of
-                      streetwear, trainers,
-                      clothing and accessories
-                      from recognised brands.
-                      Explore pieces for your
-                      individual style and
-                      everyday rotation.
+                      All our products are rigorously authenticated by our expert team, so shop with confidence today.
+
+
                     </p>
                   </div>
                 </div>
