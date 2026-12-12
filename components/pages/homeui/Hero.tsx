@@ -5,7 +5,7 @@ const Hero = () => {
   return (
     // <div className="relative w-full h-[600px]">
     <Link href="/collections">
-      <div className="relative w-full h-[700px] lg:h-[600px] overflow-hidden">
+      <div className="relative w-full h-[500px] lg:h-[700px] lg:h-[600px] overflow-hidden">
         <picture className="absolute inset-0 block h-full w-full">
           <source
             media="(max-width: 629px)"
