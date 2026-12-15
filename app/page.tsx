@@ -17,7 +17,7 @@ import {
 } from "@/lib/site";
 
 const HOME_TITLE =
-  "The Dripped District | Premium Streetwear, Tracksuits & Trainers";
+  "The Dripped District | Men's Tracksuits, Trainers, & Accessories";
 
 export const metadata: Metadata = {
   title: {
@@ -83,8 +83,6 @@ export default async function Home() {
       <Bestsellers
         initialPage={homepageInitialPage}
       />
-
-      
     </>
   );
 }

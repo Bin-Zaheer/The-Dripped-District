@@ -6,4 +6,4 @@ export const SITE_URL = (
 export const SITE_NAME = "The Dripped District";
 
 export const SITE_DESCRIPTION =
-  "Shop premium streetwear, tracksuits, clothing, trainers and footwear at The Dripped District. Explore the latest releases and curated everyday styles.";
+  "Men's clothing, women's clothing, streetwear, tracksuits, trainers, footwear, jackets, T-shirts, polos, matching sets and accessories from luxury brands.";
