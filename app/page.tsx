@@ -17,7 +17,7 @@ import {
 } from "@/lib/site";
 
 const HOME_TITLE =
-  "The Dripped District | Men's Tracksuits, Trainers, & Accessories";
+  "The Dripped District | Men's Tracksuits, Trainers, Clothing, & Accessories";
 
 export const metadata: Metadata = {
   title: {
