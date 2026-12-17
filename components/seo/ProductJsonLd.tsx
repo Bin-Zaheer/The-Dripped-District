@@ -15,7 +15,7 @@ const OPTION_SCHEMA_TYPES = [
     url: "https://schema.org/size",
   },
   {
-    pattern: /material|fabric/i,
+    pattern: /material|fabric|composition/i,
     url: "https://schema.org/material",
   },
   {
@@ -23,7 +23,7 @@ const OPTION_SCHEMA_TYPES = [
     url: "https://schema.org/pattern",
   },
   {
-    pattern: /gender/i,
+    pattern: /gender|audience/i,
     url: "https://schema.org/suggestedGender",
   },
 ];
@@ -33,6 +33,96 @@ function cleanDescription(value: string) {
     .replace(/<[^>]*>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function getTagValue(
+  tags: string[],
+  prefix: string,
+): string {
+  const tag = tags.find((item) =>
+    item
+      .toLowerCase()
+      .startsWith(`${prefix.toLowerCase()}:`),
+  );
+
+  return tag
+    ? tag.slice(tag.indexOf(":") + 1).trim()
+    : "";
+}
+
+function normaliseGender(
+  value: string,
+): string | undefined {
+  const gender = value.trim().toLowerCase();
+
+  if (/^(men|mens|male)$/.test(gender)) {
+    return "male";
+  }
+
+  if (/^(women|womens|female)$/.test(gender)) {
+    return "female";
+  }
+
+  if (gender === "unisex") {
+    return "unisex";
+  }
+
+  return undefined;
+}
+
+function getAudience(value: string) {
+  const suggestedGender = normaliseGender(value);
+
+  if (!suggestedGender) {
+    return undefined;
+  }
+
+  return {
+    "@type": "PeopleAudience",
+    suggestedGender,
+  };
+}
+
+function getOptionProperties(
+  selectedOptions: ShopifyProduct["variants"][number]["selectedOptions"],
+): Record<string, unknown> {
+  return selectedOptions.reduce<
+    Record<string, unknown>
+  >((properties, option) => {
+    const match = OPTION_SCHEMA_TYPES.find(
+      (item) => item.pattern.test(option.name),
+    );
+
+    const value = option.value.trim();
+
+    if (!match || !value) {
+      return properties;
+    }
+
+    if (
+      match.url ===
+      "https://schema.org/suggestedGender"
+    ) {
+      const audience = getAudience(value);
+
+      return audience
+        ? {
+            ...properties,
+            audience,
+          }
+        : properties;
+    }
+
+    const property = match.url.replace(
+      "https://schema.org/",
+      "",
+    );
+
+    return {
+      ...properties,
+      [property]: value,
+    };
+  }, {});
 }
 
 export default function ProductJsonLd({
@@ -68,9 +158,26 @@ export default function ProductJsonLd({
       ),
   );
 
+  const varyingOptions = activeOptions.filter(
+    (option) => {
+      const uniqueValues = new Set(
+        option.values
+          .map((value) => value.trim())
+          .filter(Boolean),
+      );
+
+      return (
+        uniqueValues.size > 1 &&
+        OPTION_SCHEMA_TYPES.some((item) =>
+          item.pattern.test(option.name),
+        )
+      );
+    },
+  );
+
   const variesBy = Array.from(
     new Set(
-      activeOptions
+      varyingOptions
         .map((option) => {
           const match = OPTION_SCHEMA_TYPES.find(
             (item) =>
@@ -83,6 +190,92 @@ export default function ProductJsonLd({
           Boolean(value),
         ),
     ),
+  );
+
+  const commonOptionAttributes =
+    activeOptions.reduce<Record<string, unknown>>(
+      (properties, option) => {
+        const uniqueValues = Array.from(
+          new Set(
+            option.values
+              .map((value) => value.trim())
+              .filter(Boolean),
+          ),
+        );
+
+        if (uniqueValues.length !== 1) {
+          return properties;
+        }
+
+        return {
+          ...properties,
+          ...getOptionProperties([
+            {
+              name: option.name,
+              value: uniqueValues[0],
+            },
+          ]),
+        };
+      },
+      {},
+    );
+
+  const hasVaryingOption = (pattern: RegExp) =>
+    varyingOptions.some((option) =>
+      pattern.test(option.name),
+    );
+
+  const materialFromTags =
+    getTagValue(product.tags, "composition") ||
+    getTagValue(product.tags, "material") ||
+    getTagValue(product.tags, "fabric");
+
+  const colourFromTags =
+    getTagValue(product.tags, "colour") ||
+    getTagValue(product.tags, "color");
+
+  const genderTag =
+    product.tags.find((tag) =>
+      /^(men|mens|women|womens|unisex|male|female)$/i.test(
+        tag.trim(),
+      ),
+    ) ||
+    getTagValue(product.tags, "gender") ||
+    getTagValue(product.tags, "audience");
+
+  const audienceFromTags = genderTag
+    ? getAudience(genderTag)
+    : undefined;
+
+  const sharedAttributes = {
+    ...commonOptionAttributes,
+
+    ...(materialFromTags &&
+    !("material" in commonOptionAttributes) &&
+    !hasVaryingOption(
+      /material|fabric|composition/i,
+    )
+      ? { material: materialFromTags }
+      : {}),
+
+    ...(colourFromTags &&
+    !("color" in commonOptionAttributes) &&
+    !hasVaryingOption(/colou?r/i)
+      ? { color: colourFromTags }
+      : {}),
+
+    ...(audienceFromTags &&
+    !("audience" in commonOptionAttributes) &&
+    !hasVaryingOption(/gender|audience/i)
+      ? { audience: audienceFromTags }
+      : {}),
+  };
+
+  const firstValidVariant = product.variants.find(
+    (variant) =>
+      Number.isFinite(
+        Number(variant.price.amount),
+      ),
   );
 
   const variants = product.variants
@@ -116,6 +309,18 @@ export default function ProductJsonLd({
         variant.image?.url ||
         product.featuredImage?.url;
 
+      const variantAttributes =
+        getOptionProperties(
+          variant.selectedOptions.filter(
+            (selectedOption) =>
+              varyingOptions.some(
+                (option) =>
+                  option.name.toLowerCase() ===
+                  selectedOption.name.toLowerCase(),
+              ),
+          ),
+        );
+
       return {
         "@type": "Product",
 
@@ -134,6 +339,7 @@ export default function ProductJsonLd({
           : images.length
             ? { image: images }
             : {}),
+        ...variantAttributes,
 
         offers: {
           "@type": "Offer",
@@ -180,6 +386,7 @@ export default function ProductJsonLd({
           ...(description ? { description } : {}),
 
           ...(brand ? { brand } : {}),
+          ...sharedAttributes,
 
           ...(images.length
             ? { image: images }
@@ -211,6 +418,13 @@ export default function ProductJsonLd({
             : {}),
 
           ...(brand ? { brand } : {}),
+          ...sharedAttributes,
+
+          ...(firstValidVariant
+            ? getOptionProperties(
+                firstValidVariant.selectedOptions,
+              )
+            : {}),
 
           ...(product.productType
             ? { category: product.productType }

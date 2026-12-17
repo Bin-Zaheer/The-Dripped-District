@@ -1612,10 +1612,20 @@ export default function PremiumProductPage({
                   className="transition-transform duration-300 group-open:rotate-45"
                 />
               </summary>
-              <p className="whitespace-pre-line pb-5 pl-8 text-[11px] leading-6 text-black/60">
-                {product.description ||
-                  "No description has been added to this product yet."}
-              </p>
+              {product.descriptionHtml?.trim() ? (
+                <div
+                  className="shopify-product-description pb-5 pl-8 text-[11px] leading-6 text-black/60"
+                  dangerouslySetInnerHTML={{
+                    __html:
+                      product.descriptionHtml,
+                  }}
+                />
+              ) : (
+                <p className="pb-5 pl-8 text-[11px] leading-6 text-black/60">
+                  {product.description ||
+                    "No description has been added to this product yet."}
+                </p>
+              )}
             </details>
             <details className="group border-b border-black/15">
               <summary className="flex cursor-pointer list-none items-center justify-between py-5 [&::-webkit-details-marker]:hidden">
@@ -1731,10 +1741,6 @@ export default function PremiumProductPage({
                 DEFINE IT.
               </span>
             </h2>
-            <p className="mt-7 max-w-xl whitespace-pre-line text-[12px] leading-7 text-white/65">
-              {product.description ||
-                "Discover the product details and available options in the sections above."}
-            </p>
           </div>
           <div className="self-end">
             <div className="mb-5 flex items-center justify-between border-b border-white/35 pb-4">
