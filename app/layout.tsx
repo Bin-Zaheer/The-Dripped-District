@@ -108,7 +108,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         <noscript>
           <iframe
-            src="https://www.googletagmanager.com/ns.html?id=GTM-K6RXCZT2"
+            src="https://www.googletagmanager.com/ns.html?id=GTM-TL82R69Q"
             height="0"
             width="0"
             style={{
