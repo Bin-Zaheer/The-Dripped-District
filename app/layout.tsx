@@ -14,6 +14,8 @@ import Footer from "@/components/Footer";
 import { ShopifyCartProvider } from "@/components/ShopifyCartProvider";
 import { Providers } from "./providers";
 import Script from "next/script";
+import { ShopifyScriptsWithNavigation } from "@/components/ShopifyScriptsWithNavigation";
+import { ShopifyPageViewTracker } from "@/components/ShopifyPageViewTracker";
 
 import {
   SITE_URL,
@@ -21,6 +23,21 @@ import {
   SITE_DESCRIPTION,
 } from "@/lib/site";
 import GlobalJsonLd from "@/components/seo/GlobalJsonLd";
+import { Suspense } from "react";
+
+const shopConfig = {
+  shopId: process.env.NEXT_PUBLIC_SHOP_ID!,
+  storefrontId:
+    process.env.NEXT_PUBLIC_STOREFRONT_ID || "0",
+  myshopifyDomain:
+    process.env.NEXT_PUBLIC_STORE_DOMAIN!,
+};
+
+const shopifyI18n = {
+  country: "GB",
+  language: "EN",
+  currency: "GBP",
+} as const;
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -105,7 +122,17 @@ export default function RootLayout({
       lang="en-GB"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
+      <head>
+        <ShopifyScriptsWithNavigation
+          shop={shopConfig}
+          i18n={shopifyI18n}
+        />
+      </head>
+
       <body className="min-h-full flex flex-col">
+        <Suspense fallback={null}>
+          <ShopifyPageViewTracker />
+        </Suspense>
         <noscript>
           <iframe
             src="https://www.googletagmanager.com/ns.html?id=GTM-TL82R69Q"
