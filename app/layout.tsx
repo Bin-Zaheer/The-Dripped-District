@@ -135,7 +135,7 @@ export default function RootLayout({
         </Suspense>
         <noscript>
           <iframe
-            src="https://www.googletagmanager.com/ns.html?id=GTM-TL82R69Q"
+            src="https://www.googletagmanager.com/ns.html?id=GTM-PSMMW2HR"
             height="0"
             width="0"
             style={{

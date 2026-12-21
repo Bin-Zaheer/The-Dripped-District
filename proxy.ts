@@ -72,7 +72,7 @@ export async function proxy(
 }
 
 export const config = {
-  matcher: [
+  matcher: [    
     "/((?!_next/static|_next/image|_next/data|favicon.ico).*)",
   ],
 };
