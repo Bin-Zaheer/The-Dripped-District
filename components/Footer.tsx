@@ -448,21 +448,12 @@ export default function Footer({
                 className="border-l border-white/15 pl-4"
               >
                 <p className="mb-3 text-[8px] font-bold uppercase tracking-[0.18em] text-white/35">
-                  Business address
+                  Location
                 </p>
 
                 <address className="not-italic text-[11px] font-normal leading-[1.9] text-white/70">
                   <span itemProp="streetAddress">
-                    338 Easterly Road
-                  </span>
-                  <br />
-
-                  <span itemProp="addressLocality">
-                    Leeds
-                  </span>
-                  {", "}
-                  <span itemProp="postalCode">
-                    LS8 3AT
+                    Leeds, West Yorkshire
                   </span>
                   <br />
 
