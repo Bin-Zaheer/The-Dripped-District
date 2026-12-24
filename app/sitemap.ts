@@ -4,6 +4,7 @@ import { SITE_URL } from "@/lib/site";
 import {
   getAllShopifySitemapProducts,
   getAllShopifySitemapCollections,
+  getAllShopifySitemapBlogData,
 } from "@/lib/shopify";
 
 import { connection } from "next/server";
@@ -112,10 +113,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     productsResult,
     collectionsResult,
     seoPagesResult,
+    blogDataResult,
   ] = await Promise.allSettled([
     getAllShopifySitemapProducts(),
     getAllShopifySitemapCollections(),
     getPublishedSeoLandingPages(),
+    getAllShopifySitemapBlogData(),
   ]);
 
   // 3. Add every product URL
@@ -159,6 +162,52 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     console.error(
       "Sitemap could not fetch Shopify collections:",
       collectionsResult.reason,
+    );
+  }
+
+  // 5. Add every Shopify blog and published article URL
+  if (blogDataResult.status === "fulfilled") {
+    const { blogs, articles } =
+      blogDataResult.value;
+
+    // Add every blog listing URL.
+    for (const blog of blogs) {
+      if (!blog.handle) continue;
+
+      const path = `/blogs/${encodeURIComponent(blog.handle)}`;
+
+      sitemapEntries.set(path, {
+        url: `${SITE_URL}${path}`,
+        changeFrequency: "weekly",
+        priority: 0.7,
+      });
+    }
+
+    // Add every published article URL.
+    for (const article of articles) {
+      if (
+        !article.blogHandle ||
+        !article.handle
+      ) {
+        continue;
+      }
+
+      const path = `/blogs/${encodeURIComponent(article.blogHandle)}/${encodeURIComponent(article.handle)}`;
+
+      sitemapEntries.set(path, {
+        url: `${SITE_URL}${path}`,
+        changeFrequency: "monthly",
+        priority: 0.65,
+      });
+    }
+
+    console.log(
+      `Sitemap: Added ${blogs.length} blogs and ${articles.length} published articles.`,
+    );
+  } else {
+    console.error(
+      "Sitemap could not fetch Shopify blogs and articles:",
+      blogDataResult.reason,
     );
   }
 

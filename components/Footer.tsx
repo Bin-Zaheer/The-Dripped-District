@@ -53,6 +53,10 @@ const shopLinks = [
     label: "Accessories",
     href: "/collections/accessories",
   },
+  {
+    label: "Blogs",
+    href: "/blogs/news",
+  },
 ];
 
 const supportLinks = [

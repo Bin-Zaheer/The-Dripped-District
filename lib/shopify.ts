@@ -577,14 +577,27 @@ async function shopifyFetch<T>(
   );
 
   if (!response.ok) {
+    const errorBody = await response.text();
+
+    console.error(
+      "[SHOPIFY HTTP ERROR]",
+      response.status,
+      errorBody,
+    );
+
     throw new Error(
-      `Shopify Storefront API request failed (${response.status}).`,
+      `Shopify Storefront API request failed (${response.status}): ${errorBody.slice(0, 1000)}`,
     );
   }
 
   const result =
     (await response.json()) as GraphQLResponse<T>;
   if (result.errors?.length) {
+    console.error(
+      "[SHOPIFY GRAPHQL ERROR]",
+      result.errors,
+    );
+
     throw new Error(
       result.errors
         .map((error) => error.message)
@@ -2385,6 +2398,493 @@ const SHOPIFY_POLICIES_QUERY = /* GraphQL */ `
     }
   }
 `;
+
+const SHOPIFY_BLOG_QUERY = /* GraphQL */ `
+  query GetBlog($handle: String!) {
+    blog(handle: $handle) {
+      title
+      handle
+      seo {
+        title
+        description
+      }
+      articles(
+        first: 12
+        sortKey: PUBLISHED_AT
+        reverse: true
+      ) {
+        nodes {
+          id
+          title
+          handle
+          excerptHtml
+          publishedAt
+          tags
+          image {
+            url
+            altText
+          }
+          authorV2 {
+            name
+          }
+        }
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+      }
+    }
+  }
+`;
+
+const SHOPIFY_ARTICLE_QUERY = /* GraphQL */ `
+  query GetArticle(
+    $blogHandle: String!
+    $articleHandle: String!
+  ) {
+    blog(handle: $blogHandle) {
+      title
+      handle
+      articleByHandle(handle: $articleHandle) {
+        title
+        handle
+        contentHtml
+        excerptHtml
+        publishedAt
+        tags
+        image {
+          url
+          altText
+        }
+        authorV2 {
+          name
+        }
+        seo {
+          title
+          description
+        }
+      }
+    }
+  }
+`;
+
+// ==========================================
+// SHOPIFY DYNAMIC BLOG HELPERS
+// ==========================================
+
+export type ShopifyBlogSummary = {
+  title: string;
+  handle: string;
+};
+
+type ShopifyBlogArticleImage = {
+  url: string;
+  altText: string | null;
+};
+
+export type ShopifyBlogArticleSummary = {
+  id: string;
+  title: string;
+  handle: string;
+  excerptHtml: string | null;
+  publishedAt: string;
+  tags: string[];
+  image: ShopifyBlogArticleImage | null;
+  authorV2: {
+    name: string;
+  } | null;
+};
+
+export type ShopifyBlogPage = {
+  title: string;
+  handle: string;
+  seo: ShopifySEO | null;
+  articles: {
+    nodes: ShopifyBlogArticleSummary[];
+    pageInfo: {
+      hasNextPage: boolean;
+      endCursor: string | null;
+    };
+  };
+};
+
+export type ShopifyArticleDetail = {
+  title: string;
+  handle: string;
+  contentHtml: string;
+  excerptHtml: string | null;
+  publishedAt: string;
+  tags: string[];
+  image: ShopifyBlogArticleImage | null;
+  authorV2: {
+    name: string;
+  } | null;
+  seo: ShopifySEO | null;
+};
+
+export type ShopifyArticlePageData = {
+  blogTitle: string;
+  blogHandle: string;
+  article: ShopifyArticleDetail;
+};
+
+// Fetch all available Shopify blogs.
+const SHOPIFY_BLOGS_INDEX_QUERY = /* GraphQL */ `
+  query ShopifyBlogsIndex($first: Int!) {
+    blogs(first: $first) {
+      nodes {
+        title
+        handle
+      }
+    }
+  }
+`;
+
+// Get available blogs.
+export async function getShopifyBlogs(): Promise<
+  ShopifyBlogSummary[]
+> {
+  "use cache";
+  cacheLife("minutes");
+
+  const data = await shopifyFetch<{
+    blogs: {
+      nodes: ShopifyBlogSummary[];
+    };
+  }>(
+    SHOPIFY_BLOGS_INDEX_QUERY,
+    { first: 100 },
+    false,
+    undefined,
+    true,
+  );
+
+  return data.blogs.nodes;
+}
+
+// Get a specific blog and its latest articles.
+export async function getShopifyBlogByHandle(
+  handle: string,
+): Promise<ShopifyBlogPage | null> {
+  "use cache";
+  cacheLife("minutes");
+
+  const cleanHandle = handle.trim().toLowerCase();
+
+  if (!cleanHandle) return null;
+
+  const data = await shopifyFetch<{
+    blog: ShopifyBlogPage | null;
+  }>(
+    SHOPIFY_BLOG_QUERY,
+    { handle: cleanHandle },
+    false,
+    undefined,
+    true,
+  );
+
+  return data.blog;
+}
+
+// Get one article using its blog and article handles.
+export async function getShopifyArticleByHandle(
+  blogHandle: string,
+  articleHandle: string,
+): Promise<ShopifyArticlePageData | null> {
+  "use cache";
+  cacheLife("minutes");
+
+  const cleanBlogHandle = blogHandle
+    .trim()
+    .toLowerCase();
+  const cleanArticleHandle = articleHandle
+    .trim()
+    .toLowerCase();
+
+  if (!cleanBlogHandle || !cleanArticleHandle) {
+    return null;
+  }
+
+  const data = await shopifyFetch<{
+    blog: {
+      title: string;
+      handle: string;
+      articleByHandle: ShopifyArticleDetail | null;
+    } | null;
+  }>(
+    SHOPIFY_ARTICLE_QUERY,
+    {
+      blogHandle: cleanBlogHandle,
+      articleHandle: cleanArticleHandle,
+    },
+    false,
+    undefined,
+    true,
+  );
+
+  if (!data.blog?.articleByHandle) return null;
+
+  return {
+    blogTitle: data.blog.title,
+    blogHandle: data.blog.handle,
+    article: data.blog.articleByHandle,
+  };
+}
+
+// Resolve any unknown blog URL to an available Shopify blog.
+export function resolveShopifyBlogHandle(
+  requestedHandle: string,
+  blogs: ShopifyBlogSummary[],
+): string | null {
+  if (!blogs.length) return null;
+
+  const normalise = (value: string) =>
+    value
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+
+  const requested = normalise(requestedHandle);
+
+  const exactMatch = blogs.find(
+    (blog) =>
+      normalise(blog.handle) === requested ||
+      normalise(blog.title) === requested,
+  );
+
+  // Use the exact match when available.
+  if (exactMatch) return exactMatch.handle;
+
+  // For an unknown or misspelled slug, use the closest
+  // available blog. Currently the store has one blog: News.
+  const levenshtein = (
+    a: string,
+    b: string,
+  ): number => {
+    const previous = Array.from(
+      { length: b.length + 1 },
+      (_, i) => i,
+    );
+
+    for (let i = 1; i <= a.length; i++) {
+      const current = [i];
+
+      for (let j = 1; j <= b.length; j++) {
+        current[j] = Math.min(
+          current[j - 1] + 1,
+          previous[j] + 1,
+          previous[j - 1] +
+            (a[i - 1] === b[j - 1] ? 0 : 1),
+        );
+      }
+
+      for (let j = 0; j <= b.length; j++) {
+        previous[j] = current[j];
+      }
+    }
+
+    return previous[b.length];
+  };
+
+  const ranked = blogs
+    .map((blog) => ({
+      handle: blog.handle,
+      distance: Math.min(
+        levenshtein(
+          requested,
+          normalise(blog.handle),
+        ),
+        levenshtein(
+          requested,
+          normalise(blog.title),
+        ),
+      ),
+    }))
+    .sort((a, b) => a.distance - b.distance);
+
+  return ranked[0]?.handle ?? blogs[0].handle;
+}
+
+// ==========================================
+// SHOPIFY BLOGS + ARTICLES SITEMAP
+// ==========================================
+
+export type ShopifySitemapBlog = {
+  handle: string;
+};
+
+export type ShopifySitemapBlogArticle = {
+  blogHandle: string;
+  handle: string;
+};
+
+export type ShopifySitemapBlogData = {
+  blogs: ShopifySitemapBlog[];
+  articles: ShopifySitemapBlogArticle[];
+};
+
+const SHOPIFY_SITEMAP_BLOGS_QUERY = /* GraphQL */ `
+  query ShopifySitemapBlogs(
+    $first: Int!
+    $after: String
+  ) {
+    blogs(first: $first, after: $after) {
+      nodes {
+        handle
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+`;
+
+const SHOPIFY_SITEMAP_BLOG_ARTICLES_QUERY = /* GraphQL */ `
+  query ShopifySitemapBlogArticles(
+    $handle: String!
+    $first: Int!
+    $after: String
+  ) {
+    blog(handle: $handle) {
+      handle
+      articles(
+        first: $first
+        after: $after
+        sortKey: PUBLISHED_AT
+        reverse: true
+      ) {
+        nodes {
+          handle
+        }
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+      }
+    }
+  }
+`;
+
+type ShopifySitemapBlogsResponse = {
+  blogs: {
+    nodes: ShopifySitemapBlog[];
+    pageInfo: {
+      hasNextPage: boolean;
+      endCursor: string | null;
+    };
+  };
+};
+
+type ShopifySitemapBlogArticlesResponse = {
+  blog: {
+    handle: string;
+    articles: {
+      nodes: {
+        handle: string;
+      }[];
+      pageInfo: {
+        hasNextPage: boolean;
+        endCursor: string | null;
+      };
+    };
+  } | null;
+};
+
+export async function getAllShopifySitemapBlogData(): Promise<ShopifySitemapBlogData> {
+  "use cache";
+  cacheLife("hours");
+
+  const allBlogs: ShopifySitemapBlog[] = [];
+  const allArticles: ShopifySitemapBlogArticle[] =
+    [];
+
+  let blogCursor: string | null = null;
+
+  // Fetch every Shopify blog.
+  while (true) {
+    const blogData =
+      await shopifyFetch<ShopifySitemapBlogsResponse>(
+        SHOPIFY_SITEMAP_BLOGS_QUERY,
+        {
+          first: 250,
+          after: blogCursor,
+        },
+        false,
+        undefined,
+        true,
+      );
+
+    allBlogs.push(...blogData.blogs.nodes);
+
+    // Fetch every published article inside each blog.
+    for (const blog of blogData.blogs.nodes) {
+      if (!blog.handle) continue;
+
+      let articleCursor: string | null = null;
+
+      while (true) {
+        const articleData =
+          await shopifyFetch<ShopifySitemapBlogArticlesResponse>(
+            SHOPIFY_SITEMAP_BLOG_ARTICLES_QUERY,
+            {
+              handle: blog.handle,
+              first: 250,
+              after: articleCursor,
+            },
+            false,
+            undefined,
+            true,
+          );
+
+        const connection =
+          articleData.blog?.articles;
+
+        if (!connection) break;
+
+        for (const article of connection.nodes) {
+          if (!article.handle) continue;
+
+          allArticles.push({
+            blogHandle: blog.handle,
+            handle: article.handle,
+          });
+        }
+
+        const nextArticleCursor: any =
+          connection.pageInfo.endCursor;
+
+        if (
+          !connection.pageInfo.hasNextPage ||
+          !nextArticleCursor ||
+          nextArticleCursor === articleCursor
+        ) {
+          break;
+        }
+
+        articleCursor = nextArticleCursor;
+      }
+    }
+
+    const nextBlogCursor: any =
+      blogData.blogs.pageInfo.endCursor;
+
+    if (
+      !blogData.blogs.pageInfo.hasNextPage ||
+      !nextBlogCursor ||
+      nextBlogCursor === blogCursor
+    ) {
+      break;
+    }
+
+    blogCursor = nextBlogCursor;
+  }
+
+  return {
+    blogs: allBlogs,
+    articles: allArticles,
+  };
+}
 
 export async function getShopifyPolicies(): Promise<ShopifyPolicies> {
   "use cache";
