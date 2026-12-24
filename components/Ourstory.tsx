@@ -10,12 +10,31 @@ import {
 } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Our Story | The Dripped District",
+  title: "Our Story",
+
   description:
     "Discover The Dripped District, an independent streetwear and footwear retailer based in Leeds, United Kingdom. Explore clothing, trainers and accessories.",
+
   alternates: {
     canonical:
-      "https://www.thedrippeddistrict.com/our-story",
+      "https://www.thedrippeddistrict.com/ourstory",
+  },
+
+  openGraph: {
+    type: "website",
+    locale: "en_GB",
+    siteName: "The Dripped District",
+    title: "Our Story | The Dripped District",
+    description:
+      "Discover the story behind The Dripped District, an independent streetwear and footwear retailer based in Leeds, United Kingdom.",
+    url: "https://www.thedrippeddistrict.com/ourstory",
+  },
+
+  twitter: {
+    card: "summary",
+    title: "Our Story | The Dripped District",
+    description:
+      "Discover the story behind The Dripped District, an independent streetwear and footwear retailer based in Leeds, United Kingdom.",
   },
 };
 
@@ -109,7 +128,7 @@ export default function Ourstory() {
           </div>
 
           {/* EDITORIAL TYPOGRAPHY PANEL */}
-          <div className="relative flex min-h-[360px] flex-col justify-between border border-black p-7 sm:min-h-[480px] sm:p-10">
+          {/* <div className="relative flex min-h-[360px] flex-col justify-between border border-black p-7 sm:min-h-[480px] sm:p-10">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-semibold uppercase tracking-[0.22em]">
                 Independent streetwear
@@ -144,7 +163,7 @@ export default function Ourstory() {
                 strokeWidth={1}
               />
             </div>
-          </div>
+          </div> */}
         </div>
       </section>
 
@@ -403,13 +422,13 @@ export default function Ourstory() {
               part of shopping with us.
             </p>
 
-            <Link
+            {/* <Link
               href="/contact"
               className="mt-8 inline-flex items-center gap-3 border border-black px-5 py-4 text-[11px] font-semibold uppercase tracking-[0.15em] transition-colors hover:bg-black hover:text-white"
             >
               Contact our team
               <ArrowUpRight size={15} />
-            </Link>
+            </Link> */}
           </div>
 
           <div className="border-t border-black">
@@ -440,7 +459,7 @@ export default function Ourstory() {
               </div>
             </div>
 
-            <div className="grid gap-7 border-b border-black/15 py-8 sm:grid-cols-2">
+            {/* <div className="grid gap-7 border-b border-black/15 py-8 sm:grid-cols-2">
               <div>
                 <p className="text-[10px] uppercase tracking-[0.2em] text-black/50">
                   Business correspondence address
@@ -475,7 +494,7 @@ export default function Ourstory() {
                   appropriate return instructions.
                 </p>
               </div>
-            </div>
+            </div> */}
 
             <div className="grid gap-7 py-8 sm:grid-cols-2">
               <a

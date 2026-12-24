@@ -57,7 +57,7 @@ export const metadata: Metadata = {
 
   title: {
     default:
-      "The Dripped District | Premium Streetwear, Tracksuits & Trainers",
+      "The Dripped District | Clothing, Streetwear, Tracksuits & Trainers",
     template: "%s | The Dripped District",
   },
 
@@ -76,7 +76,7 @@ export const metadata: Metadata = {
     locale: "en_GB",
     siteName: SITE_NAME,
     title:
-      "The Dripped District | Premium Streetwear, Tracksuits & Trainers",
+      "The Dripped District | Clothing, Streetwear, Tracksuits & Trainers",
     description: SITE_DESCRIPTION,
     url: SITE_URL,
   },
@@ -84,7 +84,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary",
     title:
-      "The Dripped District | Premium Streetwear, Tracksuits & Trainers",
+      "The Dripped District | Clothing, Streetwear, Tracksuits & Trainers",
     description: SITE_DESCRIPTION,
   },
 

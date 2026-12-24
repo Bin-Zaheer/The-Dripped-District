@@ -181,7 +181,7 @@ export default function Footer({
   ];
 
   return (
-    <footer className="relative isolate mt-16 overflow-hidden bg-[#090909] text-white">
+    <footer className="relative isolate  overflow-hidden bg-[#090909] text-white">
       {/* Decorative background */}
       <div
         aria-hidden="true"
